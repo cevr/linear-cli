@@ -1,4 +1,4 @@
-import json
+import linearport/change
 import linearport/credential
 import linearport/linear
 import sync
@@ -8,15 +8,31 @@ type Writes { events sync.Ref[[]Mutation] } implements linear.Writer
 func NewWrites() Writes               { Writes{events: sync.NewRef[[]Mutation]([]Mutation{})} }
 func Events(w Writes) []Mutation      { w.events.Get() }
 func record(w Writes, event Mutation) { w.events.Update(func(events []Mutation) []Mutation { events.Append(event) }) }
-func Start(w Writes, id string, stateId string) fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError { record(w, StateChanged{Id: id, StateId: stateId}) }
-func Create(w Writes, input linear.CreateInput) linear.Reference fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+
+// made is the answer of a server that made the change, read as any other.
+func made[T](value T) change.Done[T] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+	let answered = change.Answered{Status: 200, Errors: false, Trouble: None, Deep: false, Fields: []change.Field{change.Field{Key: "change", Shown: change.Succeeded}}}
+	change.Judge(answered, func() T fails change.Unread { value }) catch {
+	case change.Refused as e:
+		return linear.ApiError{Message: e.Message}
+	case change.Unknown as e:
+		return e
+	}
+}
+
+func Start(w Writes, plan linear.Started) change.Done[linear.Started] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+	record(w, StateChanged{Id: plan.Issue.Id, StateId: plan.State.Id})
+	try made(plan)
+}
+func Create(w Writes, input linear.CreateInput) change.Done[linear.Reference] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
 	record(w, IssueCreated{Input: input})
-	linear.Reference{Id: "created", Identifier: "ENG-1", Title: input.Title, Url: "https://linear.app/issue/ENG-1"}
+	try made(linear.Reference{Id: "created", Identifier: "ENG-1", Title: input.Title, Url: "https://linear.app/issue/ENG-1"})
 }
-func Comment(w Writes, id linear.Selector, body string) linear.CommentCreated fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+func Comment(w Writes, id linear.Selector, body string) change.Done[linear.CommentCreated] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
 	record(w, CommentAdded{Id: id, Body: body})
-	linear.CommentCreated{Id: "comment", Url: "https://linear.app/comment/comment"}
+	try made(linear.CommentCreated{Id: "comment", Url: "https://linear.app/comment/comment"})
 }
+
 type WorkflowSnapshot { states []linear.WorkflowState } implements linear.Workflow
 
 // NewWorkflowSnapshot keeps the first state of each id.
@@ -31,9 +47,3 @@ func NewWorkflowSnapshot(states []linear.WorkflowState) WorkflowSnapshot {
 }
 
 func States(w WorkflowSnapshot, teamId string) []linear.WorkflowState fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError { w.states }
-
-// The raw provider is deliberately independent of Writer: a caller chooses
-// its policy before handing a document to an executor.
-type RawReply { value json.Value } implements linear.RawGraphQL
-func NewRawReply(value json.Value) RawReply { RawReply{value: value} }
-func Execute(r RawReply, document string, variables json.Value) json.Value fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError { r.value }

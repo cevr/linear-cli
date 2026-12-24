@@ -4,6 +4,8 @@ import http
 import io
 import linearport/cli
 import linearport/credential
+import linearport/dotenv
+import linearport/exchange
 import linearport/graphqlhttp
 import linearport/linear
 import linearport/tokenfile
@@ -11,6 +13,12 @@ import linearport/tomlconfig
 import linearport/uploadhttp
 import os
 import term
+import time
+
+// The original waits six minutes for an answer. The time fields of http.Limits do
+// nothing (GAPS.md 9), so exchange and uploadhttp hold these deadlines themselves.
+let answerWithin = 120s
+let fileWithin = 360s
 
 // Only this entry chooses the production origins. No environment variable can
 // redirect an API credential. GraphQL redirects remain responses; only the
@@ -25,7 +33,11 @@ func main() fails os.Exit needs Ambient {
 	case None:
 		""
 	}
-	let credentials = tokenfile.New(disk, disk, home, process.Getenv("LINEAR_API_KEY"))
+	let cwd = process.Getwd() catch {
+	case os.NoWorkdir:
+		"."
+	}
+	let credentials = tokenfile.New(disk, disk, home, dotenv.Environ(disk, cwd, process.Environ()).Get("LINEAR_API_KEY"))
 	// 2,147,483,647 is the longest string the original could hold.
 	let net = http.NewClient("https://api.linear.app", http.Limits{MaxBodyBytes: 2147483647, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, []http.Credential{}) catch {
 	case http.InvalidClient:
@@ -33,7 +45,8 @@ func main() fails os.Exit needs Ambient {
 	case http.InvalidLimits:
 		return os.Exit{Code: 1, Message: "invalid HTTP limits"}
 	}
-	let tracker = graphqlhttp.New(net, credentials)
+	let clock = time.NewLiveScheduler()
+	let tracker = graphqlhttp.New(exchange.New(net, credentials, clock, answerWithin))
 	// An upload redirects to a storage host named only in the response, so the
 	// upload network admits any origin and follows one redirect, as the original
 	// does. The token is a credential of the upload origin: no other host gets it.
@@ -43,15 +56,11 @@ func main() fails os.Exit needs Ambient {
 	case http.InvalidLimits:
 		return os.Exit{Code: 1, Message: "invalid HTTP limits"}
 	}
-	let uploads = uploadhttp.New(remote, linear.UploadOrigin(), "", credentials)
+	let uploads = uploadhttp.New(remote, linear.UploadOrigin(), "", credentials, clock, fileWithin)
 	// auth runs `open` on the key page, as the original does.
 	let opener = exec.NewHost()
-	let cwd = process.Getwd() catch {
-	case os.NoWorkdir:
-		"."
-	}
 	let settings = tomlconfig.New(disk, cwd, home)
-	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawGraphQL: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, cli.Workspace: cli.NewWorkspace(disk, cwd), fs.Files: disk, fs.Writes: disk } {
+	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawQueries: tracker, linear.RawChanges: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, cli.Workspace: cli.NewWorkspace(disk, cwd), fs.Files: disk, fs.Writes: disk } {
 		try cli.Run(process.Args())
 	}
 }

@@ -9,10 +9,16 @@ type Count = One{} | AtMostOne{} | AnyNumber{}
 type Flag { Name string, Alias string, Kind Kind, About string, Required bool }
 type Argument { Name string, About string, Count Count }
 
+// Effect says what a command may do outside this machine's own files: only read, or
+// change Linear or the key it is asked with. Each command states it, and only one that
+// Changes is given the means to.
+type Effect = Reads{} | Changes{}
+
 // Command is one level of the tree. Hint is the line a group prints when no
 // command of it is named; a group with no Hint is run, or shows its help.
 type Command {
 	Name      string,
+	Effect    Effect,
 	About     string,
 	Hint      string,
 	Arguments []Argument,
@@ -24,7 +30,17 @@ type Example { About string, Line string }
 
 // Group is a command that only holds others.
 func Group(name string, about string, hint string, commands []Command) Command {
-	Command{Name: name, About: about, Hint: hint, Arguments: []Argument{}, Flags: []Flag{}, Examples: []Example{}, Commands: commands}
+	Command{Name: name, Effect: Reads, About: about, Hint: hint, Arguments: []Argument{}, Flags: []Flag{}, Examples: []Example{}, Commands: commands}
+}
+
+// Changing are the paths of the commands under root that change something.
+func Changing(root Command) []string {
+	let mut paths = []string{}
+	for c in root.Commands {
+		if c.Effect == Changes { paths = paths.Append(c.Name) }
+		for below in Changing(c) { paths = paths.Append(c.Name + " " + below) }
+	}
+	paths
 }
 
 // Values is what a command line gives its command: each flag's one text, by

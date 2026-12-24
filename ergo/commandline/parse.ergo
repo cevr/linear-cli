@@ -4,7 +4,7 @@ import slices
 import strings
 
 // Run is a command to run; Say is text to print instead, with status 0.
-type Run { Path string, Values Values }
+type Run { Path string, Effect Effect, Values Values }
 type Say { Text string }
 type Parsed = Run | Say
 
@@ -289,5 +289,5 @@ func Parse(root Command, version string, args []string) Parsed fails Refused {
 	}
 	if path == root.Name { return Say{Text: Help(path, command)} }
 	if command.Hint != "" { return Say{Text: command.Hint} }
-	Run{Path: path[len(root.Name)+1:], Values: read}
+	Run{Path: path[len(root.Name)+1:], Effect: command.Effect, Values: read}
 }

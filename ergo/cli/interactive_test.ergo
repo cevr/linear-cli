@@ -5,6 +5,7 @@ import http
 import io
 import linearport/commandline
 import linearport/credential
+import linearport/exchange
 import linearport/graphqlhttp
 import linearport/linear
 import linearport/memory
@@ -12,6 +13,7 @@ import linearport/tokenfile
 import prompt
 import strings
 import term
+import time
 
 // The prompts run on std term's Script (scripted keys, no terminal) and draw
 // on an io.Recorder. Providers are memory snapshots; no host, no process.
@@ -63,7 +65,7 @@ func attempt(args []string) string needs linear.Settings | linear.Tracker | line
 	case commandline.Say:
 		return "no command"
 	case commandline.Run as p:
-		dispatch(p.Path, p.Values) catch {
+		dispatch(p) catch {
 		case linear.InvalidInput as e:
 			return "invalid: " + e.Message
 		case linear.NoIssues:
@@ -133,7 +135,7 @@ func signedIn(keys []term.Key, opener exec.Script, disk fstest.Memory) Outcome {
 		http.Response{Status: 401, Header: []http.Field{}, Body: "{}"}
 	})
 	let credentials = tokenfile.New(disk, disk, "h", None)
-	let sessions = graphqlhttp.New(net, credentials)
+	let sessions = graphqlhttp.New(exchange.New(net, credentials, time.NewManual(0), 60s))
 	let failure = with context { io.Stdout: out, io.Stderr: prompts, term.Terminal: term.NewScript(keys, term.Window{Cols: 80, Rows: 24}), exec.Runner: opener, linear.Sessions: sessions, credential.Credentials: credentials } {
 		signIn()
 	}

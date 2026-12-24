@@ -1,13 +1,8 @@
-import http
 import json
-import linearport/linear
+import linearport/answer
 import slices
 import strings
 import utf8
-
-// maxNesting is past what the original's own stack printed (it failed between
-// 40,000 and 45,000 levels) and far inside ours.
-let maxNesting = 100000
 
 // member is an object's member name; the last one counts, as in JSON.parse.
 func member(v Option[json.Value], name string) Option[json.Value] {
@@ -35,27 +30,6 @@ func text(v Option[json.Value]) Option[string] {
 		}
 	case None:
 		None
-	}
-}
-
-// truthy is JavaScript's: the original takes an answer's data and errors so.
-func truthy(v Option[json.Value]) bool {
-	match v {
-	case None:
-		false
-	case Some[json.Value] as s:
-		match s.Value {
-		case json.Null:
-			false
-		case json.Boolean as b:
-			b.Value
-		case json.Str as said:
-			said.Value != ""
-		case json.Num:
-			strings.TrimLeft(strings.SplitN(strings.ToLower(json.Encode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, s.Value)), "e", 2)[0], "-0.") != ""
-		case json.Array, json.Object:
-			true
-		}
 	}
 }
 
@@ -107,39 +81,16 @@ func failure(status int, answer Option[json.Value]) string {
 	if said == "" { "Error" } else { "Error: " + said }
 }
 
-// dataOf is the data of an answer the original takes as one: HTTP 2xx, JSON by
-// its Content-Type, no errors, and data that is there. Any other answer is a
-// failure, so a mutation Linear did not do is never told as done.
-func dataOf(response http.Response) json.Value fails linear.ApiError | linear.AuthError {
-	let body = strings.TrimPrefix(response.Body, "\ufeff")
-	let kind = http.Header(response.Header, "Content-Type").GetOr("")
-	let read = if strings.HasPrefix(kind, "application/json") {
-		json.Decode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: maxNesting}, body) catch {
-		case json.Malformed as e:
-			return linear.ApiError{Message: "unexpected response: HTTP \(response.Status), " + e.Reason}
-		case _:
-			return linear.ApiError{Message: "unexpected response: HTTP \(response.Status)"}
+// quotable is what failure reads of an answer: its errors and its error text. A
+// large answer's data is never decoded for a message.
+func quotable(a answer.Answer) Option[json.Value] {
+	let mut members = []json.Member{}
+	for name in []string{"errors", "error"} {
+		match answer.Get(a, name) {
+		case Some[answer.Data] as d:
+			members = members.Append(json.Member{Key: name, Value: answer.Value(d.Value)})
+		case None:
 		}
-	} else {
-		json.Str{Value: body}
 	}
-	let answer = Some[json.Value]{Value: match read {
-	case json.Str:
-		json.Object{Members: []json.Member{json.Member{Key: "error", Value: read}}}
-	case _:
-		read
-	}}
-	let data = member(answer, "data")
-	match data {
-	case Some[json.Value] as d:
-		if response.Status >= 200 && response.Status < 300 && !truthy(member(answer, "errors")) && truthy(data) { return d.Value }
-	case None:
-	}
-	let message = failure(response.Status, answer)
-	// The original classifies the SDK's rendered text, not the HTTP status.
-	// Linear can send GraphQL errors with HTTP 200.
-	if strings.Contains(message, "Authentication") || strings.Contains(message, "401") {
-		return linear.AuthError{Message: "Invalid API token"}
-	}
-	linear.ApiError{Message: message}
+	Some[json.Value]{Value: json.Object{Members: members}}
 }

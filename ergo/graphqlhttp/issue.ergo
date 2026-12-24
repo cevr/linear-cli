@@ -47,8 +47,7 @@ func MyIssues(c Client, state Option[string], limit int) []linear.Summary fails 
 		", filter: { state: { type: { eq: " + quoted(s.Value) + " } } }"
 	}
 	// Match the SDK's deliberate first-page behavior for assigned issues.
-	let value = try c.query("query { viewer { assignedIssues(first: \(limit)" + filter + ") { nodes { " + summaryFields + " } pageInfo { hasNextPage endCursor } } } }")
-	let data = try decodeValue[AssignedData](value)
+	let data = try readAs[AssignedData](try c.asked("viewer { assignedIssues(first: \(limit)"+filter+") { nodes { "+summaryFields+" } pageInfo { hasNextPage endCursor } } }"), "issue")
 	let mut result = []linear.Summary{}
 	for n in data.Viewer.AssignedIssues.Nodes {
 		result = result.Append(linear.Summary{Id: n.Id, Identifier: n.Identifier, Title: n.Title, Url: n.Url, BranchName: n.BranchName, Priority: linear.Priority{Value: n.Priority, Label: n.PriorityLabel}, State: optional(n.State)})
@@ -63,8 +62,7 @@ func items(c Client, id linear.Selector, field string, fields string) json.Value
 	let mut cursor = ""
 	let mut result = []json.Value{}
 	for {
-		let value = try c.query("query { issue(id: " + quoted(linear.Text(id)) + ") { items: " + field + "(first: 50" + cursor + ") { nodes { " + fields + " } pageInfo { hasNextPage endCursor } } } }")
-		let data = try decodeValue[ItemsData](value)
+		let data = try readAs[ItemsData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { items: "+field+"(first: 50"+cursor+") { nodes { "+fields+" } pageInfo { hasNextPage endCursor } } }"), "issue")
 		for n in data.Issue.Items.Nodes { result = result.Append(n) }
 		if !data.Issue.Items.PageInfo.HasNextPage { return json.Array{Items: result} }
 		let next = try after(data.Issue.Items.PageInfo)
@@ -74,8 +72,7 @@ func items(c Client, id linear.Selector, field string, fields string) json.Value
 }
 
 func Issue(c Client, id linear.Selector, options linear.DetailsOptions) linear.Details fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
-	let value = try c.query("query { issue(id: " + quoted(linear.Text(id)) + ") { " + detailFields + " } }")
-	let data = try decodeValue[IssueData](value)
+	let data = try readAs[IssueData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { "+detailFields+" }"), "issue")
 	let n = data.Issue
 	let labels = try decodeValue[[]linear.Label](try items(c, id, "labels", "id name"))
 	let mut children Option[[]linear.Reference] = None

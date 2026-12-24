@@ -126,6 +126,17 @@ function declaredDetail(expected: Result, actual: Result): boolean {
   );
 }
 
+// doubted: a change nobody can vouch for is told as the original tells it, and then said
+// to be unknown (declared-differences.md). Everything but that line is the original's.
+const doubt =
+  "The change may or may not have been made. It was not retried: check Linear before you run it again.\n";
+function doubted(c: Case, expected: Result, actual: Result): boolean {
+  return (
+    c.args.includes("--allow-mutation") &&
+    JSON.stringify({ ...expected, err: expected.err + doubt }) === JSON.stringify(actual)
+  );
+}
+
 // whyDifferent names why the two raw runs of a case differ; undefined when they
 // are equal. It only names: the checks below decide whether a difference is allowed.
 function whyDifferent(c: Case, theirs: Result, port: Result): string | undefined {
@@ -140,6 +151,8 @@ function whyDifferent(c: Case, theirs: Result, port: Result): string | undefined
       ? "the version number"
       : "help without the lines of --wizard, --completions and --log-level";
   if (declaredDetail(expectedOf(theirs), port)) return "the port's own text after the prefix";
+  if (doubted(c, expectedOf(theirs), port))
+    return "a change nobody can vouch for is said to be unknown";
   if (q99Equal(c.name, theirs, port)) return "an owner-approved text (q99)";
   return "NOT DECLARED";
 }
@@ -239,6 +252,7 @@ async function run(c: Case, from?: string): Promise<Result> {
   };
   if (!c.noToken)
     env.LINEAR_API_KEY = c.envToken ?? (c.badEnvToken ? "wrong-fixture-token" : "pilot-test-token");
+  Object.assign(env, c.vars);
   if (env.HOME !== dir) throw new Error("runner-uses-owner-home survived");
   const command = from ?? shim ?? candidate ?? join(root, "bin/linear-ergo-parity");
   let out = "",
@@ -394,6 +408,7 @@ for (const c of selected) {
       throw new Error(
         `${c.name}: TS control expected ${wantedStatus}, got ${reference.status}: ${reference.err}`,
       );
+    if (doubted(c, reference, actual)) reference.err = actual.err;
     if (usage && declaredDetail(reference, actual)) {
       details++;
       reference.err = actual.err;

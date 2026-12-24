@@ -7,7 +7,7 @@ let sampleFlags = []Flag{
 }
 
 func sample() Command {
-	let show = Command{Name: "show", About: "Show one", Hint: "", Arguments: []Argument{Argument{Name: "id", About: "The id", Count: One}}, Flags: sampleFlags, Examples: []Example{}, Commands: []Command{}}
+	let show = Command{Name: "show", Effect: Reads, About: "Show one", Hint: "", Arguments: []Argument{Argument{Name: "id", About: "The id", Count: One}}, Flags: sampleFlags, Examples: []Example{}, Commands: []Command{}}
 	Group("tool", "A tool", "", []Command{Group("item", "Items", "Use show.", []Command{show})})
 }
 

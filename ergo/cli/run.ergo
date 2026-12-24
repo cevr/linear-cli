@@ -2,6 +2,7 @@ import exec
 import fs
 import io
 import json
+import linearport/change
 import linearport/commandline
 import linearport/credential
 import linearport/files
@@ -37,7 +38,7 @@ func wireViewer(v linear.Viewer) WireViewer {
 	WireViewer{Id: v.Id, Name: v.Name, Email: v.Email, Admin: v.Admin, Status: status}
 }
 
-func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawGraphQL | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
+func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawQueries | linear.RawChanges | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
 	run(decodedArgs(args)) catch {
 	case os.Exit as e:
 		return e
@@ -55,6 +56,8 @@ func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | l
 		return os.Exit{Code: 1, Message: "Invalid input: " + e.Message}
 	case linear.ApiError as e:
 		return os.Exit{Code: 1, Message: "Linear API Error: " + e.Message}
+	case change.Unknown as e:
+		return os.Exit{Code: 1, Message: "Linear API Error: " + e.Message}
 	case linear.AuthError as e:
 		return os.Exit{Code: 1, Message: "Authentication Error: " + e.Message}
 	case credential.NoToken:
@@ -64,7 +67,7 @@ func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | l
 	}
 }
 
-func run(args []string) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawGraphQL | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
+func run(args []string) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawQueries | linear.RawChanges | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
 	let parsed = commandline.Parse(root(), version, args) catch {
 	case commandline.Refused as e:
 		io.Stdout.Println(e.Help)
@@ -79,38 +82,40 @@ func run(args []string) fails os.Exit | linear.InvalidInput | files.WriteFailed 
 		} else if r.Path == "api graphql" {
 			try apiGraphQL(r.Values)
 		} else {
-			try dispatch(r.Path, r.Values)
+			try dispatch(r)
 		}
 	}
 }
 
-// dispatch runs every command but api graphql, whose workspace check needs
-// the host; tests run dispatch over memory providers.
-func dispatch(command string, v commandline.Values) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.Uploads | io.Stdout | io.Stderr | term.Terminal | fs.Files | fs.Writes {
+// dispatch runs every command but auth and api graphql; tests run it over memory
+// providers. A command the table does not declare as one that Changes goes to look,
+// which has no Writer.
+func dispatch(r commandline.Run) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.Uploads | io.Stdout | io.Stderr | term.Terminal | fs.Files | fs.Writes {
+	match r.Effect {
+	case commandline.Reads:
+		try look(r.Path, r.Values)
+	case commandline.Changes:
+		if r.Path != "issue start" && r.Path != "issue create" && r.Path != "issue comment" { return os.Exit{Code: 1, Message: "Unknown command: " + r.Path} }
+		try issueWrite(strings.Split(r.Path, " ")[1], r.Values)
+	}
+}
+
+// look runs the commands that only read. What it needs is why they cannot change
+// anything in Linear.
+func look(command string, v commandline.Values) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Reader | linear.Uploads | io.Stdout | io.Stderr | term.Terminal | fs.Files | fs.Writes {
 	if command == "file download" {
 		try fileDownload(v)
-		return
-	}
-	if command == "issue start" || command == "issue create" || command == "issue comment" {
-		try issueWrite(strings.Split(command, " ")[1], v)
-		return
-	}
-	if command == "issue list" || command == "issue view" || command == "issue files" {
+	} else if command == "issue list" || command == "issue view" || command == "issue files" {
 		try issueRead(strings.Split(command, " ")[1], v)
-		return
-	}
-	if command != "team list" && command != "project list" && command != "auth whoami" {
+	} else if command == "team list" {
+		try teams(commandline.Enabled(v, asJson))
+	} else if command == "project list" {
+		try projects(commandline.Enabled(v, asJson))
+	} else if command == "auth whoami" {
+		try viewer(commandline.Enabled(v, asJson))
+	} else {
 		return os.Exit{Code: 1, Message: "Unknown command: " + command}
 	}
-	if command == "team list" {
-		try teams(commandline.Enabled(v, asJson))
-		return
-	}
-	if command == "project list" {
-		try projects(commandline.Enabled(v, asJson))
-		return
-	}
-	try viewer(commandline.Enabled(v, asJson))
 }
 
 func teams(asJson bool) fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Tracker | io.Stdout {

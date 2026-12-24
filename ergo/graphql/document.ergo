@@ -5,11 +5,42 @@ import strconv
 import strings
 
 type InvalidDocument { Message string }
-type Token { Kind string, Text string }
+// End is where the token ends in the document.
+type Token { Kind string, Text string, End int }
 type Parser { tokens []Token, at int }
-type Document { text string, mutation bool }
-func Text(d Document) string     { d.text }
-func IsMutation(d Document) bool { d.mutation }
+
+// Document is what a request may hold. A Query holds no mutation, so whoever takes
+// one cannot send a change; a Mutation can only be sent by exchange.Change, which
+// checks what became of it.
+type Document = Query | Mutation
+type Query { text string }
+type Mutation { text string, fields []Field }
+
+// Field is one change a mutation asks for: Key is its name in the answer. Asks says
+// that it asks for "success"; Added, that only this package asks for it, so a raw
+// answer is printed without it.
+type Field { Key string, Asks bool, Added bool }
+
+func QueryText(q Query) string       { q.text }
+func MutationText(m Mutation) string { m.text }
+func Fields(m Mutation) []Field      { m.fields }
+
+// Select is the query of one selection.
+func Select(selection string) Query { Query{text: "query { " + selection + " }"} }
+
+// Change is the mutation of one field. It always asks for "success".
+func Change(field string, arguments string, object string) Mutation {
+	Mutation{text: "mutation { " + field + "(" + arguments + ") { success " + object + " } }", fields: []Field{Field{Key: field, Asks: true, Added: false}}}
+}
+
+func IsMutation(d Document) bool {
+	match d {
+	case Query:
+		false
+	case Mutation:
+		true
+	}
+}
 
 func alpha(c byte) bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' }
 func digit(c byte) bool { c >= '0' && c <= '9' }
@@ -65,7 +96,7 @@ func lex(text string) []Token fails InvalidDocument {
 		if alpha(c) {
 			at = at + 1
 			for at < len(text) && (alpha(text[at]) || digit(text[at])) { at = at + 1 }
-			tokens = tokens.Append(Token{Kind: "name", Text: text[start:at]})
+			tokens = tokens.Append(Token{Kind: "name", Text: text[start:at], End: at})
 			continue
 		}
 		if c == '"' {
@@ -109,7 +140,7 @@ func lex(text string) []Token fails InvalidDocument {
 				}
 				if !closed { return InvalidDocument{Message: "unterminated string"} }
 			}
-			tokens = tokens.Append(Token{Kind: "string", Text: text[start:at]})
+			tokens = tokens.Append(Token{Kind: "string", Text: text[start:at], End: at})
 			continue
 		}
 		if c == '-' || digit(c) {
@@ -130,22 +161,22 @@ func lex(text string) []Token fails InvalidDocument {
 				if at == first { return InvalidDocument{Message: "expected exponent digits"} }
 			}
 			if at < len(text) && (alpha(text[at]) || digit(text[at]) || text[at] == '.') { return InvalidDocument{Message: "invalid number suffix"} }
-			tokens = tokens.Append(Token{Kind: "number", Text: text[start:at]})
+			tokens = tokens.Append(Token{Kind: "number", Text: text[start:at], End: at})
 			continue
 		}
 		if strings.HasPrefix(text[at:], "...") {
-			tokens = tokens.Append(Token{Kind: "punct", Text: "..."})
+			tokens = tokens.Append(Token{Kind: "punct", Text: "...", End: at + 3})
 			at = at + 3
 			continue
 		}
 		if strings.Contains("!$&():=@[]{|}", text[at:at+1]) {
-			tokens = tokens.Append(Token{Kind: "punct", Text: text[at : at+1]})
+			tokens = tokens.Append(Token{Kind: "punct", Text: text[at : at+1], End: at + 1})
 			at = at + 1
 			continue
 		}
 		return InvalidDocument{Message: "unexpected character at byte \(at)"}
 	}
-	tokens.Append(Token{Kind: "end", Text: ""})
+	tokens.Append(Token{Kind: "end", Text: "", End: at})
 }
 
 func peek(p Parser) Token  { p.tokens[p.at] }
@@ -237,7 +268,8 @@ func selection(p Parser, depth int) Parser fails InvalidDocument {
 func Parse(text string) Document fails InvalidDocument {
 	if strings.ToValidUTF8(text, "�") != text { return InvalidDocument{Message: "document is not valid UTF-8"} }
 	let mut p = Parser{tokens: try lex(text), at: 0}
-	let mut mutation = false
+	let mut mutations = []Parser{}
+	let mut fragments = []Fragment{}
 	let mut count = 0
 	for peek(p).Kind != "end" {
 		let token = peek(p)
@@ -259,18 +291,23 @@ func Parse(text string) Document fails InvalidDocument {
 			p = bump(p)
 			if token.Text == "fragment" {
 				if peek(p).Text == "on" { return InvalidDocument{Message: "fragment name cannot be on"} }
-				p = try selection(try directives(try name(try expect(try name(p), "on")), false), 0)
+				let named = peek(p).Text
+				p = try directives(try name(try expect(try name(p), "on")), false)
+				fragments = fragments.Append(Fragment{Name: named, At: p})
+				p = try selection(p, 0)
 			} else {
 				if token.Text != "query" && token.Text != "mutation" && token.Text != "subscription" { return InvalidDocument{Message: "expected an executable operation"} }
-				mutation = mutation || token.Text == "mutation"
 				if peek(p).Kind == "name" { p = bump(p) }
-				p = try selection(try directives(try variables(p), false), 0)
+				p = try directives(try variables(p), false)
+				if token.Text == "mutation" { mutations = mutations.Append(p) }
+				p = try selection(p, 0)
 			}
 		}
 		count = count + 1
 	}
 	if count == 0 { return InvalidDocument{Message: "empty document"} }
-	Document{text: text, mutation: mutation}
+	if len(mutations) == 0 { return Query{text: text} }
+	try asking(text, mutations, fragments)
 }
 
 // The mutation rule is structural. Generated strings cannot escape a quoted
@@ -284,4 +321,30 @@ law MutationIsAnOperation(text string, later bool, mode uint8) {
 	if mode%3 == 2 { prefix = "schema { query: Query mutation: Mutation } " + quoted + " type Query implements & Node @tag { field(arg: [String!]! = [" + quoted + "]): String } interface Node { id: ID } scalar Date @tag union U = | Query | Mutation enum E { A B } input Input { x: String = " + quoted + " } directive @tag repeatable on | OBJECT | SCALAR extend type Query { added: Int } extend schema @tag\n" }
 	let doc = try Parse(prefix + if later { "mutation Write { field }" } else { "" })
 	IsMutation(doc) == later
+}
+
+// AskedForSuccess: a field that does not ask for "success" is made to; one that does
+// is sent as it is. Fragments and aliases count; one asked for under a directive is
+// asked for again, and is not ours to hide.
+test AskedForSuccess {
+	assert try sent("mutation { a { ...P } } fragment P on X { success }") == ("mutation { a { ...P } } fragment P on X { success }", "a:asks")
+	assert try sent("mutation { a { success @skip(if: true) } }") == ("mutation { a { success success @skip(if: true) } }", "a:asks")
+	assert try sent("mutation { a { ... { success } } }") == ("mutation { a { ... { success } } }", "a:asks")
+	assert try sent("mutation{a{id}}") == ("mutation{a{ success id}}", "a:asks,added")
+	assert try sent("mutation { a(x: \"{\") { id } }") == ("mutation { a(x: \"{\") { success id } }", "a:asks,added")
+	assert try sent("mutation { b: a { ok: success } }") == ("mutation { b: a { success ok: success } }", "b:asks,added")
+	assert try sent("mutation { a { success id } }") == ("mutation { a { success id } }", "a:asks")
+	assert try sent("mutation { ...F } fragment F on Mutation { ... on Mutation { a { id { success } } } __typename }") == ("mutation { ...F } fragment F on Mutation { ... on Mutation { a { success id { success } } } __typename }", "a:asks,added")
+	assert try sent("mutation { leaveOrganization { __typename } a { id } }") == ("mutation { leaveOrganization { __typename } a { success id } }", "leaveOrganization a:asks,added")
+}
+
+func sent(text string) (string, string) fails InvalidDocument {
+	match try Parse(text) {
+	case Query as q:
+		(q.text, "query")
+	case Mutation as m:
+		let mut said = []string{}
+		for f in m.fields { said = said.Append(f.Key + if f.Asks { ":asks" } else { "" } + if f.Added { ",added" } else { "" }) }
+		(m.text, strings.Join(said, " "))
+	}
 }

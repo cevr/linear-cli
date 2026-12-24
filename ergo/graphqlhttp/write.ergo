@@ -1,5 +1,9 @@
 import json
+import linearport/answer
+import linearport/change
 import linearport/credential
+import linearport/exchange
+import linearport/graphql
 import linearport/linear
 
 type StateItems { States Connection[linear.WorkflowState] }
@@ -8,7 +12,7 @@ func States(c Client, teamId string) []linear.WorkflowState fails linear.ApiErro
 	let mut cursor = ""
 	let mut rows = []linear.WorkflowState{}
 	for {
-		let data = try decodeValue[StatesData](try c.query("query { team(id: " + quoted(teamId) + ") { states(first: 50" + cursor + ") { nodes { id name type } pageInfo { hasNextPage endCursor } } } }"))
+		let data = try readAs[StatesData](try c.asked("team(id: "+quoted(teamId)+") { states(first: 50"+cursor+") { nodes { id name type } pageInfo { hasNextPage endCursor } } }"), "issue")
 		for state in data.Team.States.Nodes { rows = rows.Append(state) }
 		if !data.Team.States.PageInfo.HasNextPage { return rows }
 		let next = try after(data.Team.States.PageInfo)
@@ -16,12 +20,38 @@ func States(c Client, teamId string) []linear.WorkflowState fails linear.ApiErro
 		cursor = next
 	}
 }
-func Start(c Client, id string, stateId string) fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
-	let _ = try c.query("mutation { issueUpdate(id: " + quoted(id) + ", input: { stateId: " + quoted(stateId) + " }) { success } }")
+
+// shownAs is what a change's payload shows of its object, as T; no object, or one
+// without a field the command reports, is change.Unread.
+func shownAs[T wire](data answer.Data, object string) T fails change.Unread needs wired[T] {
+	json.Decode(json.Codec[T]{MaxBytes: 0, MaxDepth: 0}, answer.Text(data)) catch {
+	case _:
+		return change.Unread{Reason: "the answer does not show the " + object}
+	}
 }
-type CreatedPayload { Issue json.Nullable[linear.Reference] }
+
+func whole(r linear.Reference) bool { r.Id != "" && r.Identifier != "" && r.Url != "" }
+
+type MovedIssue { Id string, Identifier string, Title string, Url string, BranchName string, State linear.WorkflowState }
+type MovedPayload { Issue MovedIssue }
+type MovedData { IssueUpdate MovedPayload }
+
+// Start reports the issue as the answer shows it, and only when that is the issue of
+// plan in the state of plan.
+func Start(c Client, plan linear.Started) change.Done[linear.Started] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+	let mutation = graphql.Change("issueUpdate", "id: "+quoted(plan.Issue.Id)+", input: { stateId: "+quoted(plan.State.Id)+" }", "issue { "+referenceFields+" branchName state { id name type } }")
+	try exchange.Change(c.line, mutation, exchange.NoVariables(), func(data answer.Data) linear.Started fails change.Unread {
+		let moved = (try shownAs[MovedData](data, "issue")).IssueUpdate.Issue
+		let issue = linear.Reference{Id: moved.Id, Identifier: moved.Identifier, Title: moved.Title, Url: moved.Url}
+		if !whole(issue) || moved.Id != plan.Issue.Id { return change.Unread{Reason: "the answer does not show the issue"} }
+		if moved.State.Id != plan.State.Id { return change.Unread{Reason: "the answer shows the issue in state " + moved.State.Name} }
+		linear.Started{Issue: issue, State: moved.State, BranchName: moved.BranchName}
+	})
+}
+
+type CreatedPayload { Issue linear.Reference }
 type CreatedData { IssueCreate CreatedPayload }
-func Create(c Client, input linear.CreateInput) linear.Reference fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+func Create(c Client, input linear.CreateInput) change.Done[linear.Reference] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
 	let mut fields = "title: " + quoted(input.Title) + ", teamId: " + quoted(input.TeamId)
 	match input.Description {
 	case None:
@@ -44,25 +74,29 @@ func Create(c Client, input linear.CreateInput) linear.Reference fails linear.Ap
 	case Some[int] as v:
 		fields = fields + ", priority: \(v.Value)"
 	}
-	let data = try decodeValue[CreatedData](try c.query("mutation { issueCreate(input: { " + fields + " }) { issue { " + referenceFields + " } } }"))
-	match data.IssueCreate.Issue {
-	case json.Null:
-		linear.ApiError{Message: "Linear did not return the created issue"}
-	case json.NonNull[linear.Reference] as r:
-		r.Value
-	}
+	let mutation = graphql.Change("issueCreate", "input: { "+fields+" }", "issue { "+referenceFields+" }")
+	try exchange.Change(c.line, mutation, exchange.NoVariables(), func(data answer.Data) linear.Reference fails change.Unread {
+		let made = (try shownAs[CreatedData](data, "created issue")).IssueCreate.Issue
+		if !whole(made) { return change.Unread{Reason: "the answer does not show the created issue"} }
+		made
+	})
 }
-type CommentPayload { Comment json.Nullable[linear.CommentCreated] }
+
+type CommentPayload { Comment linear.CommentCreated }
 type CommentData { CommentCreate CommentPayload }
-func Comment(c Client, id linear.Selector, body string) linear.CommentCreated fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
-	let data = try decodeValue[CommentData](try c.query("mutation { commentCreate(input: { issueId: " + quoted(linear.Text(id)) + ", body: " + quoted(body) + " }) { comment { id url } } }"))
-	match data.CommentCreate.Comment {
-	case json.Null:
-		linear.ApiError{Message: "Linear did not return the created comment"}
-	case json.NonNull[linear.CommentCreated] as r:
-		r.Value
-	}
+func Comment(c Client, id linear.Selector, body string) change.Done[linear.CommentCreated] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+	let mutation = graphql.Change("commentCreate", "input: { issueId: "+quoted(linear.Text(id))+", body: "+quoted(body)+" }", "comment { id url }")
+	try exchange.Change(c.line, mutation, exchange.NoVariables(), func(data answer.Data) linear.CommentCreated fails change.Unread {
+		let made = (try shownAs[CommentData](data, "created comment")).CommentCreate.Comment
+		if made.Id == "" || made.Url == "" { return change.Unread{Reason: "the answer does not show the created comment"} }
+		made
+	})
 }
-func Execute(c Client, document string, variables json.Value) json.Value fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
-	try queryVariables(c, document, variables)
+
+func Query(c Client, document graphql.Query, variables json.Value) answer.Data fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+	try exchange.Ask(c.line, document, variables)
+}
+
+func Change(c Client, document graphql.Mutation, variables json.Value) change.Done[answer.Data] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+	try exchange.Raw(c.line, document, variables)
 }

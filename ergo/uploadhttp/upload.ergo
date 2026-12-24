@@ -3,22 +3,27 @@ import linearport/credential
 import linearport/linear
 import linearport/transport
 import strings
+import time
+import timeout
 
 // Remote reads uploads over an http.Remote that only main can build, under
 // the origin and redirect policy main chose. origin and prefix say where the
 // upload origin is served: the upload origin itself in production, a loopback
 // fake in the parity entry. The token is a credential of origin alone, so the
 // transport never sends it to a redirect target.
-type Remote { net http.Remote, origin string, prefix string, credentials credential.Credentials } implements linear.Uploads
+type Remote { net http.Remote, origin string, prefix string, credentials credential.Credentials, clock time.Scheduler, patience duration } implements linear.Uploads
 
-func New(net http.Remote, origin string, prefix string, credentials credential.Credentials) Remote {
-	Remote{net: net, origin: origin, prefix: prefix, credentials: credentials}
+func New(net http.Remote, origin string, prefix string, credentials credential.Credentials, clock time.Scheduler, patience duration) Remote {
+	Remote{net: net, origin: origin, prefix: prefix, credentials: credentials, clock: clock, patience: patience}
 }
 
 func header(fields []http.Field, name string) Option[string] {
 	for f in fields { if strings.EqualFold(f.Name, name) { return Some[string]{Value: f.Value} } }
 	None
 }
+
+// got is what a request came to, taken from the response before its deadline closes.
+type got { Status int, File linear.Downloaded }
 
 func Download(r Remote, u linear.UploadURL) linear.Downloaded fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
 	let token = try r.credentials.Load()
@@ -32,7 +37,15 @@ func Download(r Remote, u linear.UploadURL) linear.Downloaded fails linear.ApiEr
 		return linear.ApiError{Message: "Download failed: " + e.Reason}
 	}
 	let request = http.URLRequest{URL: r.origin + r.prefix + linear.UploadTarget(u), Method: "GET", Header: []http.Field{}, Credentials: []http.Credential{secret}, Body: ""}
-	let response = r.net.SendURL(request) catch {
+	let net = r.net
+	let response = with context { time.Scheduler: r.clock } {
+		timeout.After(r.patience) {
+			let reply = try net.SendURL(request)
+			got{Status: reply.Status, File: linear.Downloaded{Bytes: reply.Body, ContentType: header(reply.Header, "Content-Type"), Disposition: header(reply.Header, "Content-Disposition")}}
+		}
+	} catch {
+	case timeout.Expired:
+		return linear.ApiError{Message: "Download failed: The operation timed out"}
 	case http.OriginRefused as o:
 		return linear.ApiError{Message: "Download failed: redirect to a refused origin " + o.Origin + " for " + public}
 	case http.Denied as d:
@@ -44,5 +57,5 @@ func Download(r Remote, u linear.UploadURL) linear.Downloaded fails linear.ApiEr
 	}
 	if response.Status == 401 { return linear.AuthError{Message: "Invalid API token"} }
 	if response.Status < 200 || response.Status >= 300 { return linear.ApiError{Message: "Download failed with HTTP \(response.Status) for " + public} }
-	linear.Downloaded{Bytes: response.Body, ContentType: header(response.Header, "Content-Type"), Disposition: header(response.Header, "Content-Disposition")}
+	response.File
 }

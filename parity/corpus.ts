@@ -24,6 +24,8 @@ export interface Case {
   // Other text of the key in the environment, and of the token file.
   envToken?: string;
   tokenText?: string;
+  // More environment variables of the run.
+  vars?: Record<string, string>;
   // The answer to every GraphQL request, in place of the schema's.
   answer?: Answer;
   expectedStatus?: number;

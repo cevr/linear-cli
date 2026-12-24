@@ -1,5 +1,6 @@
 import io
 import json
+import linearport/change
 import linearport/commandline
 import linearport/credential
 import linearport/linear
@@ -23,7 +24,7 @@ type CommentDry { DryRun bool, Operation string, Input CommentInput }
 type WireCreate { Title string, TeamId string, Description json.Optional[string], Parent json.Optional[string], ProjectId json.Optional[string], Priority json.Optional[int] }
 type CreateDry { DryRun bool, Operation string, Input WireCreate }
 
-func issueWrite(command string, v commandline.Values) fails os.Exit | linear.InvalidInput | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Reader | linear.Workflow | linear.Tracker | linear.Writer | io.Stdout | term.Terminal | io.Stderr {
+func issueWrite(command string, v commandline.Values) fails os.Exit | linear.InvalidInput | linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Reader | linear.Workflow | linear.Tracker | linear.Writer | io.Stdout | term.Terminal | io.Stderr {
 	if command == "create" {
 		try create(v)
 		return
@@ -39,16 +40,16 @@ func issueWrite(command string, v commandline.Values) fails os.Exit | linear.Inv
 			io.Stdout.Println(json.Encode(json.Codec[CommentDry]{MaxBytes: 0, MaxDepth: 0}, CommentDry{DryRun: true, Operation: "issue.comment", Input: CommentInput{Id: linear.Text(id), Body: body}}))
 			return
 		}
-		let comment = try linear.Writer.Comment(id, body)
+		let comment = change.Report(try linear.Writer.Comment(id, body))
 		if commandline.Enabled(v, asJson) { io.Stdout.Println(json.Encode(json.Codec[linear.CommentCreated]{MaxBytes: 0, MaxDepth: 0}, comment)) } else { io.Stdout.Println("Comment created: " + comment.Url) }
 		return
 	}
-	let started = try linear.PlanStart(id)
+	let plan = try linear.PlanStart(id)
 	if commandline.Enabled(v, dryRunFlag) {
-		io.Stdout.Println(json.Encode(json.Codec[StartDry]{MaxBytes: 0, MaxDepth: 0}, StartDry{DryRun: true, Operation: "issue.start", Input: IdInput{Id: linear.Text(id)}, Result: started}))
+		io.Stdout.Println(json.Encode(json.Codec[StartDry]{MaxBytes: 0, MaxDepth: 0}, StartDry{DryRun: true, Operation: "issue.start", Input: IdInput{Id: linear.Text(id)}, Result: plan}))
 		return
 	}
-	try linear.Writer.Start(started.Issue.Id, started.State.Id)
+	let started = change.Report(try linear.Writer.Start(plan))
 	if commandline.Enabled(v, asJson) {
 		io.Stdout.Println(json.Encode(json.Codec[linear.Started]{MaxBytes: 0, MaxDepth: 0}, started))
 		return
@@ -116,7 +117,7 @@ func planCreate(v commandline.Values) linear.CreateInput fails linear.InvalidInp
 	linear.CreateInput{Title: ready.Title, TeamId: ready.TeamId, Description: if ready.Description == "" { None } else { Some[string]{Value: ready.Description} }, Parent: parent, ProjectId: projectId, Priority: priority}
 }
 
-func create(v commandline.Values) fails linear.InvalidInput | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Writer | io.Stdout | term.Terminal | io.Stderr {
+func create(v commandline.Values) fails linear.InvalidInput | linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Writer | io.Stdout | term.Terminal | io.Stderr {
 	let input = try planCreate(v)
 	if commandline.Enabled(v, dryRunFlag) {
 		let parent Option[string] = match input.Parent {
@@ -129,7 +130,7 @@ func create(v commandline.Values) fails linear.InvalidInput | linear.ApiError | 
 		io.Stdout.Println(json.Encode(json.Codec[CreateDry]{MaxBytes: 0, MaxDepth: 0}, CreateDry{DryRun: true, Operation: "issue.create", Input: output}))
 		return
 	}
-	let created = try linear.Writer.Create(input)
+	let created = change.Report(try linear.Writer.Create(input))
 	if commandline.Enabled(v, asJson) {
 		io.Stdout.Println(json.Encode(json.Codec[linear.Reference]{MaxBytes: 0, MaxDepth: 0}, created))
 		return

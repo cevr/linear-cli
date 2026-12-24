@@ -1,6 +1,9 @@
 import json
+import linearport/answer
+import linearport/change
 import linearport/credential
 import linearport/ecma
+import linearport/graphql
 import machines
 import strings
 
@@ -26,26 +29,34 @@ type Workflow {
 		true
 	},
 }
+// Writer changes issues. Each change comes back as a change.Done, which only an answer
+// that proves it can make; a change nobody can vouch for fails change.Unknown.
 type Writer {
-	Start(id string, stateId string) fails ApiError | AuthError | credential.NoToken | credential.ConfigError,
-	Create(input CreateInput) Reference fails ApiError | AuthError | credential.NoToken | credential.ConfigError,
-	Comment(id Selector, body string) CommentCreated fails ApiError | AuthError | credential.NoToken | credential.ConfigError,
+	// Start moves the issue of plan to its state, and gives what the answer shows.
+	Start(plan Started) change.Done[Started] fails ApiError | AuthError | change.Unknown | credential.NoToken | credential.ConfigError,
+	Create(input CreateInput) change.Done[Reference] fails ApiError | AuthError | change.Unknown | credential.NoToken | credential.ConfigError,
+	Comment(id Selector, body string) change.Done[CommentCreated] fails ApiError | AuthError | change.Unknown | credential.NoToken | credential.ConfigError,
 
 	// CreatedKeepsTitle: the reference Create gives is of the issue it was asked
 	// for: it has an id, and the title that was sent.
 	law CreatedKeepsTitle(title string, teamId string) {
-		let made = Create(CreateInput{Title: title, TeamId: teamId, Description: None, Parent: None, ProjectId: None, Priority: None}) catch {
-		case ApiError, AuthError, credential.NoToken, credential.ConfigError:
+		let made = change.Report(Create(CreateInput{Title: title, TeamId: teamId, Description: None, Parent: None, ProjectId: None, Priority: None}) catch {
+		case ApiError, AuthError, change.Unknown, credential.NoToken, credential.ConfigError:
 			return true
-		}
+		})
 		made.Id != "" && made.Title == title
 	},
 }
 
-// RawGraphQL sends a document as it is and gives the data Linear answers.
+// RawQueries sends a query as it is and gives the data Linear answers.
 //
-// law-exempt: the document and its answer are the server's to define, so no law over Execute can say what is right.
-type RawGraphQL { Execute(document string, variables json.Value) json.Value fails ApiError | AuthError | credential.NoToken | credential.ConfigError }
+// law-exempt: the document and its answer are the server's to define, so no law over Query can say what is right.
+type RawQueries { Query(document graphql.Query, variables json.Value) answer.Data fails ApiError | AuthError | credential.NoToken | credential.ConfigError }
+
+// RawChanges sends a mutation as it is, and gives its data when that proves the change.
+//
+// law-exempt: the document and its answer are the server's to define; change's law DoneIsProved states when a Done exists.
+type RawChanges { Change(document graphql.Mutation, variables json.Value) change.Done[answer.Data] fails ApiError | AuthError | change.Unknown | credential.NoToken | credential.ConfigError }
 
 func PlanStart(id Selector) Started fails InvalidInput | ApiError | AuthError | credential.NoToken | credential.ConfigError needs Reader | Workflow {
 	let issue = try Reader.Issue(id, DetailsOptions{Comments: false, Children: false, Relations: false})

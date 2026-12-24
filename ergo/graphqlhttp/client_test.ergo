@@ -1,7 +1,9 @@
 import fstest
 import http
 import json
+import linearport/exchange
 import linearport/tokenfile
+import time
 
 type LawReply { Data TeamsData }
 
@@ -18,5 +20,5 @@ func NewClient(ids []string) Client {
 		http.Response{Status: 200, Header: []http.Field{http.Field{Name: "Content-Type", Value: "application/json"}}, Body: reply}
 	})
 	let credentials = tokenfile.New(fstest.NewMemory(), fstest.NewMemory(), ".", Some[string]{Value: "synthetic-law-token"})
-	Client{net: net, credentials: credentials}
+	Client{line: exchange.New(net, credentials, time.NewManual(0), 60s)}
 }

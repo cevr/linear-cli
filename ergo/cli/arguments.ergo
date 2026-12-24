@@ -1,4 +1,5 @@
 import linearport/commandline
+import strings
 
 // version is the --version line. Its number is package.json's: scripts/version.ts
 // rewrites it, and scripts/release.ts looks for this text in each binary.
@@ -12,8 +13,8 @@ func root() commandline.Command {
 
 // auth runs by itself and also holds whoami.
 func authCommands() commandline.Command {
-	commandline.Command{Name: "auth", About: "Authenticate with Linear", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{}, Commands: []commandline.Command{
-		commandline.Command{Name: "whoami", About: "Show the authenticated Linear user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+	commandline.Command{Name: "auth", Effect: commandline.Changes, About: "Authenticate with Linear", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{}, Commands: []commandline.Command{
+		commandline.Command{Name: "whoami", Effect: commandline.Reads, About: "Show the authenticated Linear user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "Show the authenticated user", Line: "linear auth whoami"},
 			commandline.Example{About: "Show the authenticated user as JSON", Line: "linear auth whoami --json"},
 		}},
@@ -22,7 +23,7 @@ func authCommands() commandline.Command {
 
 func teamCommands() commandline.Command {
 	commandline.Group("team", "Manage Linear teams", "Use 'linear team list' to list teams. See --help for more.", []commandline.Command{
-		commandline.Command{Name: "list", About: "List Linear teams", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "list", Effect: commandline.Reads, About: "List Linear teams", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "List all teams", Line: "linear team list"},
 			commandline.Example{About: "List all teams as JSON", Line: "linear team list --json"},
 		}},
@@ -31,7 +32,7 @@ func teamCommands() commandline.Command {
 
 func projectCommands() commandline.Command {
 	commandline.Group("project", "Manage Linear projects", "Use 'linear project list' to list projects. See --help for more.", []commandline.Command{
-		commandline.Command{Name: "list", About: "List Linear projects", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "list", Effect: commandline.Reads, About: "List Linear projects", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "List all projects", Line: "linear project list"},
 			commandline.Example{About: "List all projects as JSON", Line: "linear project list --json"},
 		}},
@@ -40,29 +41,29 @@ func projectCommands() commandline.Command {
 
 func issueCommands() commandline.Command {
 	commandline.Group("issue", "Read and mutate Linear issues", "Use 'linear issue list' to list issues. See --help for more.", []commandline.Command{
-		commandline.Command{Name: "list", About: "List issues assigned to the authenticated user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{stateFlag, limitFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "list", Effect: commandline.Reads, About: "List issues assigned to the authenticated user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{stateFlag, limitFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "List assigned issues as JSON", Line: "linear issue list --json"},
 			commandline.Example{About: "List up to ten started issues", Line: "linear issue list --state started --limit 10 --json"},
 		}},
-		commandline.Command{Name: "view", About: "Read one or more issues", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier (repeat for bulk reads)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{asJson, interactiveFlag, commentsFlag, childrenFlag, relationsFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "view", Effect: commandline.Reads, About: "Read one or more issues", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier (repeat for bulk reads)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{asJson, interactiveFlag, commentsFlag, childrenFlag, relationsFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "Read one issue as JSON", Line: "linear issue view ENG-123 --json"},
 			commandline.Example{About: "Read several issues with comments", Line: "linear issue view ENG-123 ENG-124 --comments --json"},
 			commandline.Example{About: "Choose an issue interactively", Line: "linear issue view --interactive"},
 		}},
-		commandline.Command{Name: "start", About: "Move an issue to its team's started state", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.AtMostOne}}, Flags: []commandline.Flag{dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "start", Effect: commandline.Changes, About: "Move an issue to its team's started state", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.AtMostOne}}, Flags: []commandline.Flag{dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "Validate and preview the state change", Line: "linear issue start ENG-123 --dry-run"},
 			commandline.Example{About: "Start an issue and return the result as JSON", Line: "linear issue start ENG-123 --json"},
 		}},
-		commandline.Command{Name: "create", About: "Create an issue interactively or from flags", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{titleFlag, descriptionFlag, teamFlag, parentFlag, projectFlag, priorityFlag, dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "create", Effect: commandline.Changes, About: "Create an issue interactively or from flags", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{titleFlag, descriptionFlag, teamFlag, parentFlag, projectFlag, priorityFlag, dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "Validate and preview a non-interactive creation", Line: "linear issue create --team ENG --title \"Title\" --dry-run"},
 			commandline.Example{About: "Create an issue and return it as JSON", Line: "linear issue create --team ENG --title \"Title\" --json"},
 			commandline.Example{About: "Create with prompts", Line: "linear issue create --interactive"},
 		}},
-		commandline.Command{Name: "comment", About: "Add a Markdown comment to an issue", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{bodyFlag, dryRunFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "comment", Effect: commandline.Changes, About: "Add a Markdown comment to an issue", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{bodyFlag, dryRunFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "Preview a comment without sending it", Line: "linear issue comment ENG-123 --body \"Ready\" --dry-run"},
 			commandline.Example{About: "Create a comment and return its URL", Line: "linear issue comment ENG-123 --body \"Ready\" --json"},
 		}},
-		commandline.Command{Name: "files", About: "List files uploaded to an issue's description and comments", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{downloadFlag, outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "files", Effect: commandline.Reads, About: "List files uploaded to an issue's description and comments", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{downloadFlag, outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "List uploads as JSON", Line: "linear issue files ENG-123 --json"},
 			commandline.Example{About: "Save every upload under its Markdown name", Line: "linear issue files ENG-123 --download --output-dir ./files --json"},
 		}},
@@ -71,7 +72,7 @@ func issueCommands() commandline.Command {
 
 func fileCommands() commandline.Command {
 	commandline.Group("file", "Download files uploaded to Linear", "Use 'linear file download <url>' to download an upload. See --help for more.", []commandline.Command{
-		commandline.Command{Name: "download", About: "Download files uploaded to Linear with the configured credential", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "url", About: "https://uploads.linear.app/... URL (repeat for several files)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "download", Effect: commandline.Reads, About: "Download files uploaded to Linear with the configured credential", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "url", About: "https://uploads.linear.app/... URL (repeat for several files)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "Save one upload and print its path as JSON", Line: "linear file download https://uploads.linear.app/... --output-dir ./files --json"},
 		}},
 	})
@@ -79,10 +80,14 @@ func fileCommands() commandline.Command {
 
 func apiCommands() commandline.Command {
 	commandline.Group("api", "Access the Linear GraphQL API", "Use 'linear api graphql' for GraphQL operations not covered by typed commands.", []commandline.Command{
-		commandline.Command{Name: "graphql", About: "Execute an authenticated Linear GraphQL operation", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{queryFlag, queryFileFlag, variablesFlag, allowMutationFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Command{Name: "graphql", Effect: commandline.Changes, About: "Execute an authenticated Linear GraphQL operation", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{queryFlag, queryFileFlag, variablesFlag, allowMutationFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "Run an inline GraphQL query", Line: "linear api graphql --query \"query { viewer { id name } }\""},
 			commandline.Example{About: "Run a GraphQL query from a file with variables", Line: "linear api graphql --query-file query.graphql --variables '{}'"},
 			commandline.Example{About: "Explicitly authorize a raw GraphQL mutation", Line: "linear api graphql --query-file mutation.graphql --allow-mutation"},
 		}},
 	})
 }
+
+// Changing are the commands that change Linear or the stored key, one a line. The
+// parity law (parity/writes.ts) reads it: every one of them has its rows there.
+func Changing() string { strings.Join(commandline.Changing(root()), "\n") }
