@@ -3,19 +3,22 @@
 // a command can only tell a change as made from a Done.
 import strings
 
-// shown is what the answer says of one change asked for. unsaid: it may have been made.
-type shown = made{} | refused{} | unsaid{}
+// shown is what the answer says of one change asked for. made: its success is true.
+// unsaid: it may have been made. unjudged: Linear answered, and the request did not ask
+// for its "success", so no answer can prove it.
+type shown = made{} | refused{} | unsaid{} | unjudged{}
 
-// field is one change of a request, under its name in the answer. Asked says that the
-// request asked for its "success".
-type field { Key string, Shown shown, Asked bool }
+// field is one change of a request, under its name in the answer.
+type field { Key string, Shown shown }
 
 // outcome is what came back. never: the request did not leave. silent: it may have
 // arrived, and no answer did. answered is a whole answer: Trouble is its refusal text
 // when it is not a plain success (its HTTP status, or its errors).
 type outcome = never{Reason string} | silent{Reason string} | answered{Trouble Option[string], Fields []field}
 
-type verdict = proved{} | denied{Message string} | open{Message string}
+// verdict: unproved is a plain answer that refuses nothing and holds a change nobody can
+// judge. It is no failure of a raw document, and no Done.
+type verdict = proved{} | unproved{} | denied{Message string} | open{Message string}
 
 // Refused: Linear refused a change, or never got it. Unknown: a change may or may not
 // have been made.
@@ -34,6 +37,11 @@ let Doubt = "The change may or may not have been made. It was not retried: check
 // again is what a person has to know when Linear made only some of the changes.
 let again = "Linear made some of the changes and refused the others. Do not send the document again as it is: what was made would be made twice."
 
+// rest is the same when some of them were not judged: any of those may have been made.
+let rest = "Not every change of the document was judged. Do not send it again as it is: check Linear first, or a change may be made twice."
+
+let unshown = "Linear's answer does not prove the change"
+
 func keys(fields []field, want shown) []string {
 	let mut found = []string{}
 	for f in fields { if f.Shown == want { found = found.Append(f.Key) } }
@@ -41,8 +49,8 @@ func keys(fields []field, want shown) []string {
 }
 
 // weigh is proved only for a plain success in which every change asked for was made, and
-// there was one. denied needs Linear's own word on each change it does not call made, or
-// a request that never left. Everything else is open.
+// there was one. denied needs Linear's own word on a change, none that is unsaid, and a
+// message that hides no other; or a request that never left. Everything else is open.
 func weigh(o outcome) verdict {
 	match o {
 	case never as n:
@@ -53,8 +61,11 @@ func weigh(o outcome) verdict {
 		let done = keys(a.Fields, made)
 		let no = keys(a.Fields, refused)
 		let unsure = keys(a.Fields, unsaid)
+		let blind = keys(a.Fields, unjudged)
 		if len(unsure) == 0 && len(no) > 0 {
-			if len(done) == 0 { return denied{Message: a.Trouble.GetOr("Linear refused the change: " + strings.Join(no, ", ") + " answered success false")} }
+			let why = a.Trouble.GetOr("Linear refused the change: " + strings.Join(no, ", ") + " answered success false")
+			if len(blind) > 0 { return denied{Message: why + "\n" + rest} }
+			if len(done) == 0 { return denied{Message: why} }
 			return denied{Message: match a.Trouble {
 			case Some[string] as said:
 				said.Value + "\n" + again
@@ -62,9 +73,9 @@ func weigh(o outcome) verdict {
 				again
 			}}
 		}
-		if len(a.Fields) > 0 && len(unsure) == 0 && a.Trouble == None { return proved }
+		if len(a.Fields) > 0 && len(unsure) == 0 && a.Trouble == None { return if len(blind) == 0 { proved } else { unproved } }
 		if len(a.Fields) == 0 && a.Trouble != None { return denied{Message: a.Trouble.GetOr("")} }
-		open{Message: a.Trouble.GetOr("Linear's answer does not prove the change")}
+		open{Message: a.Trouble.GetOr(unshown)}
 	}
 }
 
@@ -76,6 +87,8 @@ func judge[T](o outcome, read func() T fails Unread) Done[T] fails Refused | Unk
 		return Refused{Message: d.Message}
 	case open as u:
 		return unknown(u.Message)
+	case unproved:
+		return unknown(unshown)
 	case proved:
 	}
 	let value = read() catch {
@@ -116,6 +129,6 @@ func hides(o outcome, message string) bool {
 	case never:
 		false
 	case answered as a:
-		len(keys(a.Fields, unsaid)) > 0 || len(keys(a.Fields, made)) > 0 && !strings.HasSuffix(message, again)
+		len(keys(a.Fields, unsaid)) > 0 || len(keys(a.Fields, unjudged)) > 0 && !strings.HasSuffix(message, rest) || len(keys(a.Fields, made)) > 0 && !strings.HasSuffix(message, again) && !strings.HasSuffix(message, rest)
 	}
 }

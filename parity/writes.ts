@@ -1,15 +1,21 @@
 // The write matrix: every command that changes something, against every kind of answer
-// a server can give. A change is told in one of three ways, and each cell says which:
+// a server can give. A change a command reports is told in one of three ways, and each cell
+// says which:
 //
 //   DONE     exit 0, and what changed: only when the answer proves it
 //   REFUSED  exit 1, nothing claimed: Linear said no, or the request never left
 //   UNKNOWN  exit 1, says the change may or may not have been made and was not retried
 //
-// `api graphql` can ask for several changes, so it has one more:
+// `api graphql` sends a document somebody else wrote, so it has two more:
 //
-//   PARTLY   exit 1, says which changes were made and which Linear refused
+//   PARTLY      exit 1, says which changes Linear refused, that not all of them were, and
+//               not to send the document again as it is
+//   NOT JUDGED  exit 0, says of each change whose "success" the document did not ask for
+//               that its outcome is not judged: Linear answered without errors and refused
+//               nothing it was asked about
 //
-// and it prints Linear's answer in every one of them, whenever JSON arrived.
+// and it prints Linear's answer in every one of them, whenever JSON arrived. Whatever the
+// outcome, it says "made" of a change only when the answer holds its success as true.
 //
 // The commands come from the program's own table: one that changes something and has no
 // row here fails. Two laws over the source hold what no answer can show: only package
@@ -29,7 +35,7 @@ const binary = resolve(flag("binary") ?? join(import.meta.dir, "../bin/linear-er
 const only = flag("row") ?? "";
 const deadline = 700;
 
-type Outcome = "DONE" | "REFUSED" | "UNKNOWN" | "PARTLY";
+type Outcome = "DONE" | "REFUSED" | "UNKNOWN" | "PARTLY" | "NOT JUDGED";
 type Reply =
   | {
       kind: "http";
@@ -67,31 +73,37 @@ const errors = (path?: (string | number)[]) => [
 
 // raw is for the raw command, whose report is the data itself: with success true a null
 // or absent object is still what Linear answered. bare is for the raw command when its
-// document does not ask for "success": a payload is then the proof.
+// document does not ask for "success": no answer proves a change then, so a DONE cell is
+// NOT JUDGED without being told so here.
 type Cell = [string, Outcome, (f: Field) => Reply, { raw?: Outcome; bare?: Outcome }?];
 const answers: Cell[] = [
   ["success, whole payload", "DONE", (f) => json(200, { data: payload(f, true, f.object) })],
-  ["empty data", "UNKNOWN", () => json(200, { data: {} })],
+  ["empty data", "UNKNOWN", () => json(200, { data: {} }), { bare: "NOT JUDGED" }],
   ["null data", "UNKNOWN", () => json(200, { data: null })],
   ["empty answer", "UNKNOWN", () => json(200, {})],
-  ["null mutation", "UNKNOWN", (f) => json(200, { data: { [f.key]: null } })],
+  [
+    "null mutation",
+    "UNKNOWN",
+    (f) => json(200, { data: { [f.key]: null } }),
+    { bare: "NOT JUDGED" },
+  ],
   [
     "success false, no object",
     "REFUSED",
     (f) => json(200, { data: payload(f, false, undefined) }),
-    { bare: "DONE" },
+    { bare: "NOT JUDGED" },
   ],
   [
     "success false, null object",
     "REFUSED",
     (f) => json(200, { data: payload(f, false, null) }),
-    { bare: "DONE" },
+    { bare: "NOT JUDGED" },
   ],
   [
     "success false, object",
     "REFUSED",
     (f) => json(200, { data: payload(f, false, f.object) }),
-    { bare: "DONE" },
+    { bare: "NOT JUDGED" },
   ],
   [
     "success true, no object",
@@ -129,13 +141,13 @@ const answers: Cell[] = [
     "success is not a boolean",
     "UNKNOWN",
     (f) => json(200, { data: payload(f, "true", f.object) }),
-    { bare: "DONE" },
+    { bare: "NOT JUDGED" },
   ],
   [
     "success is missing",
     "UNKNOWN",
     (f) => json(200, { data: { [f.key]: { [f.name]: f.object } } }),
-    { bare: "DONE" },
+    { bare: "NOT JUDGED" },
   ],
   ["errors alone", "REFUSED", () => json(200, { errors: errors() })],
   ["errors, null data", "REFUSED", (f) => json(200, { data: null, errors: errors([f.key]) })],
@@ -287,8 +299,8 @@ type Row = {
   // only: the row has no other cells than its own answers.
   only?: boolean;
   answers?: Cell[];
-  // says is what standard error says of the changes, by cell.
-  says?: Record<string, string>;
+  // says is what standard error says of the changes, by cell, a line each.
+  says?: Record<string, string[]>;
 };
 const moveField = { key: "issueUpdate", name: "issue", object: moved };
 const createField = { key: "issueCreate", name: "issue", object: reference };
@@ -371,8 +383,8 @@ const rows: Row[] = [
   {
     command: "api graphql",
     name: "api graphql, does not ask",
-    args: raw('mutation { made: commentCreate(input: { body: "x" }) { comment { id url } } }'),
-    field: { ...commentField, key: "made" },
+    args: raw('mutation { sent: commentCreate(input: { body: "x" }) { comment { id url } } }'),
+    field: { ...commentField, key: "sent" },
     raw: true,
     bare: true,
     done: "{",
@@ -385,38 +397,74 @@ const archive = (key: string, more = "") => `${key}: issueArchive(id: "${key}") 
 const two = (a: unknown, b: unknown) => () => json(200, { data: { a, b } });
 const yes = { success: true };
 const no = { success: false };
-const documents: [string, string[], [string, Outcome, () => Reply, string][]][] = [
+const notJudged = (key: string) =>
+  `${key}: answered; success was not asked for, so its outcome is not judged`;
+// A document that asks for one change and not for its success, and Linear's refusal of it.
+const blind = (
+  field: string,
+  args: string,
+  selects: string,
+  refusal: unknown,
+): [string, string[], [string, Outcome, () => Reply, string[]][]] => [
+  `${field} asks only for ${selects}`,
+  raw(`mutation { ${field}(${args}) { ${selects} } }`),
+  [
+    [
+      "refused, and nothing says so",
+      "NOT JUDGED",
+      () => json(200, { data: { [field]: refusal } }),
+      [notJudged(field)],
+    ],
+  ],
+];
+const documents: [string, string[], [string, Outcome, () => Reply, string[]][]][] = [
+  blind("issueCreate", 'input: { title: "x", teamId: "t" }', "issue { id identifier }", {
+    issue: null,
+  }),
+  blind(
+    "issueUpdate",
+    'id: "ENG-1", input: { stateId: "s" }',
+    "issue { id identifier state { name } }",
+    { issue: { id: "issue-1", identifier: "ENG-1", state: { name: "Todo" } } },
+  ),
+  blind("issueDelete", 'id: "ENG-1"', "lastSyncId", { lastSyncId: 0 }),
+  blind("issueArchive", 'id: "ENG-1"', "__typename", { __typename: "IssueArchivePayload" }),
   [
     "two changes",
     raw(`mutation { ${archive("a")} ${archive("b")} }`),
     [
-      ["both made", "DONE", two(yes, yes), ""],
+      ["both made", "DONE", two(yes, yes), []],
       [
         "one made, one refused",
         "PARTLY",
         two({ ...yes, entity: { id: "made-1" } }, no),
-        "a made; b refused",
+        ["Changes: a made; b refused"],
       ],
-      ["both refused", "REFUSED", two(no, no), "a refused; b refused"],
-      ["one made, one null", "UNKNOWN", two(yes, null), "a made; b unknown"],
-      ["one not said", "UNKNOWN", () => json(200, { data: { a: yes } }), "a made; b unknown"],
+      ["both refused", "REFUSED", two(no, no), ["Changes: a refused; b refused"]],
+      ["one made, one null", "UNKNOWN", two(yes, null), ["Changes: a made; b unknown"]],
+      [
+        "one not said",
+        "UNKNOWN",
+        () => json(200, { data: { a: yes } }),
+        ["Changes: a made; b unknown"],
+      ],
       [
         "one made, one failed",
         "PARTLY",
         () => json(200, { data: { a: yes, b: null }, errors: errors(["b"]) }),
-        "a made; b refused",
+        ["Changes: a made; b refused"],
       ],
       [
         "the second failed, null data",
         "UNKNOWN",
         () => json(200, { data: null, errors: errors(["b"]) }),
-        "a unknown; b refused",
+        ["Changes: a unknown; b refused"],
       ],
       [
         "the document refused",
         "REFUSED",
         () => json(400, { errors: errors() }),
-        "a refused; b refused",
+        ["Changes: a refused; b refused"],
       ],
     ],
   ],
@@ -428,8 +476,13 @@ const documents: [string, string[], [string, Outcome, () => Reply, string][]][] 
       '{"y":true}',
     ],
     [
-      ["the other made", "DONE", () => json(200, { data: { a: yes } }), ""],
-      ["the other refused", "REFUSED", () => json(200, { data: { a: no } }), "a refused"],
+      ["the other made", "DONE", () => json(200, { data: { a: yes } }), []],
+      [
+        "the other refused",
+        "REFUSED",
+        () => json(200, { data: { a: no } }),
+        ["Changes: a refused"],
+      ],
     ],
   ],
   [
@@ -437,28 +490,35 @@ const documents: [string, string[], [string, Outcome, () => Reply, string][]][] 
     raw(
       `mutation($y: Boolean = false) { ${archive("a")} ... @include(if: $y) { ${archive("b")} } }`,
     ),
-    [["the other made", "DONE", () => json(200, { data: { a: yes } }), ""]],
+    [["the other made", "DONE", () => json(200, { data: { a: yes } }), []]],
   ],
   [
     "every field skipped",
     raw(`mutation { ${archive("a", "@skip(if: true) ")} }`),
-    [["empty data", "DONE", () => json(200, { data: {} }), "none, @skip or @include"]],
+    [
+      [
+        "empty data",
+        "DONE",
+        () => json(200, { data: {} }),
+        ["Changes: none, @skip or @include left every field out"],
+      ],
+    ],
   ],
   [
     "skip that is off",
     raw(`mutation { ${archive("a", "@skip(if: false) ")} }`),
-    [["empty data", "UNKNOWN", () => json(200, { data: {} }), "a unknown"]],
+    [["empty data", "UNKNOWN", () => json(200, { data: {} }), ["Changes: a unknown"]]],
   ],
   [
     "aliases",
     raw('mutation { made: issueArchive(id: "1") { ok: success success: lastSyncId } }'),
     [
-      ["made", "DONE", () => json(200, { data: { made: { ok: true, success: 7 } } }), ""],
+      ["made", "DONE", () => json(200, { data: { made: { ok: true, success: 7 } } }), []],
       [
         "refused",
         "REFUSED",
         () => json(200, { data: { made: { ok: false, success: 7 } } }),
-        "made refused",
+        ["Changes: made refused"],
       ],
     ],
   ],
@@ -467,7 +527,7 @@ const documents: [string, string[], [string, Outcome, () => Reply, string][]][] 
     raw(
       'mutation { ...R } fragment R on Mutation { a: issueArchive(id: "1") { ...P } } fragment P on X { success }',
     ),
-    [["refused", "REFUSED", () => json(200, { data: { a: no } }), "a refused"]],
+    [["refused", "REFUSED", () => json(200, { data: { a: no } }), ["Changes: a refused"]]],
   ],
   [
     "one of two does not ask",
@@ -475,12 +535,47 @@ const documents: [string, string[], [string, Outcome, () => Reply, string][]][] 
     [
       [
         "both answered",
-        "DONE",
+        "NOT JUDGED",
         two(yes, { __typename: "X" }),
-        "b made (its success was not asked for)",
+        ["Changes: a made", notJudged("b")],
       ],
-      ["one refused", "PARTLY", two(no, { __typename: "X" }), "a refused; b made (its success"],
-      ["one null", "UNKNOWN", two(yes, null), "a made; b unknown (its success"],
+      ["one null", "NOT JUDGED", two(yes, null), ["Changes: a made", notJudged("b")]],
+      [
+        "the judged one refused",
+        "PARTLY",
+        two(no, { __typename: "X" }),
+        ["Changes: a refused", notJudged("b")],
+      ],
+      [
+        "the judged one unknown",
+        "UNKNOWN",
+        two(null, { __typename: "X" }),
+        ["Changes: a unknown", notJudged("b")],
+      ],
+      [
+        "the other failed",
+        "PARTLY",
+        () => json(200, { data: { a: yes, b: null }, errors: errors(["b"]) }),
+        ["Changes: a made; b refused"],
+      ],
+      [
+        "an error inside the other",
+        "UNKNOWN",
+        () => json(200, { data: { a: yes, b: { x: null } }, errors: errors(["b", "x"]) }),
+        ["Changes: a made", notJudged("b")],
+      ],
+    ],
+  ],
+  [
+    "one of three does not ask",
+    raw(`mutation { ${archive("a")} ${archive("b")} c: leaveOrganization { __typename } }`),
+    [
+      [
+        "one made, one refused, one answered",
+        "PARTLY",
+        () => json(200, { data: { a: yes, b: no, c: { __typename: "X" } } }),
+        ["Changes: a made; b refused", notJudged("c")],
+      ],
     ],
   ],
 ];
@@ -652,6 +747,19 @@ function printed(r: Reply | undefined): unknown {
   }
 }
 
+// unproved is every change that standard error calls made without a true success of its own
+// in the answer. The documents ask for success as "success", or as "ok".
+function unproved(err: string, r: Reply | undefined): string[] {
+  let data: Record<string, { success?: unknown; ok?: unknown } | null> = {};
+  try {
+    data = JSON.parse(r?.kind === "http" ? r.body : "").data ?? {};
+  } catch {}
+  const told = /^Changes: (.*)$/m.exec(err)?.[1]?.split("; ") ?? [];
+  return told
+    .flatMap((said) => /^(\w+) made\b/.exec(said)?.[1] ?? [])
+    .filter((key) => data[key]?.success !== true && data[key]?.ok !== true);
+}
+
 // The laws over the source. A claim is a text with a line that begins with what was done
 // ("Updated", "Created"), or that says "... created:" or "... changed to". Only package
 // claims may hold one, and its one function takes a Done. The other words let
@@ -721,7 +829,9 @@ for (const row of rows) {
   const cells = row.only ? row.answers! : [...answers, ...(row.answers ?? [])];
   let at = 1;
   for (const [name, usual, reply, other] of cells) {
-    const want = (row.bare && other?.bare) || (row.raw && other?.raw) || usual;
+    const judged = (row.raw && other?.raw) || usual;
+    const want = row.bare ? (other?.bare ?? (judged === "DONE" ? "NOT JUDGED" : judged)) : judged;
+    const fine = want === "DONE" || want === "NOT JUDGED";
     const seen: Seen = { connections: 0, last: 0, changes: [] };
     const fake = await serve({ field: row.field, isChange }, reply, at, seen);
     const r = await run(row.args, fake.origin);
@@ -729,29 +839,32 @@ for (const row of rows) {
     if (seen.last > 0 && want === "DONE") at = seen.last;
     tally.set(want, (tally.get(want) ?? 0) + 1);
     const wrong: string[] = [];
-    if (r.code !== (want === "DONE" ? 0 : 1)) wrong.push(`exit ${r.code}`);
+    if (r.code !== (fine ? 0 : 1)) wrong.push(`exit ${r.code}`);
     if (row.raw) {
       const owed = printed(seen.answer);
       const got = r.out.trim();
       if (owed === undefined ? got !== "" : got !== JSON.stringify(owed) && !same(got, owed))
         wrong.push(`does not print Linear's answer: ${JSON.stringify(got.slice(0, 60))}`);
+      for (const key of unproved(r.err, seen.answer))
+        wrong.push(`says that ${key} was made, which the answer does not prove`);
     } else if (want !== "DONE" && r.out !== "")
       wrong.push(`claims ${JSON.stringify(r.out.trim().slice(0, 60))}`);
-    if (want === "DONE") {
-      if (!r.out.includes(row.done)) wrong.push("does not say what changed");
-      const says = row.says?.[name] ?? (row.bare ? "its success was not asked for" : "");
-      if (says === "" ? r.err !== "" : !r.err.includes(says))
-        wrong.push(`tells ${JSON.stringify(r.err.slice(0, 80))}`);
+    const says = row.says?.[name] ?? (want === "NOT JUDGED" ? [notJudged(row.field.key)] : []);
+    if (fine) {
+      if (want === "DONE" && !r.out.includes(row.done)) wrong.push("does not say what changed");
+      if (r.err !== says.map((line) => `${line}\n`).join(""))
+        wrong.push(`tells ${JSON.stringify(r.err.slice(0, 120))}`);
     } else {
       if (claims.test(r.err)) wrong.push("claims a change on standard error");
       if (r.err.trim() === "") wrong.push("says nothing");
       if (
         doubt.test(r.err) !== (want === "UNKNOWN") ||
         /not retried/.test(r.err) !== (want === "UNKNOWN") ||
-        /made some of the changes/.test(r.err) !== (want === "PARTLY")
+        /Do not send (the document|it) again as it is/.test(r.err) !== (want === "PARTLY")
       )
         wrong.push(`is not told as ${want}`);
-      if (!r.err.includes(row.says?.[name] ?? "")) wrong.push(`does not say "${row.says![name]}"`);
+      for (const line of says)
+        if (!r.err.split("\n").includes(line)) wrong.push(`does not say "${line}"`);
     }
     if (seen.changes.length > 1) wrong.push(`sent ${seen.changes.length} times`);
     if (!row.raw && seen.changes.some((q) => !/\bsuccess\b/.test(q)))

@@ -65,7 +65,7 @@ func main() fails os.Exit needs Ambient {
 	case os.NoWorkdir:
 		"."
 	}
-	let credentials = tokenfile.New(disk, disk, home, dotenv.Environ(disk, cwd, process.Environ()).Get("LINEAR_API_KEY"))
+	let credentials = tokenfile.New(disk, disk, home, dotenv.Environ(disk, cwd, process.Environ()).Get(credential.Variable))
 	let net = http.NewClient(origin, http.Limits{MaxBodyBytes: 2147483647, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, []http.Credential{}) catch {
 	case http.InvalidClient:
 		return os.Exit{Code: 1, Message: "Parity requires a loopback API origin"}

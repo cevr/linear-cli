@@ -37,7 +37,7 @@ func main() fails os.Exit needs Ambient {
 	case os.NoWorkdir:
 		"."
 	}
-	let credentials = tokenfile.New(disk, disk, home, dotenv.Environ(disk, cwd, process.Environ()).Get("LINEAR_API_KEY"))
+	let credentials = tokenfile.New(disk, disk, home, dotenv.Environ(disk, cwd, process.Environ()).Get(credential.Variable))
 	// 2,147,483,647 is the longest string the original could hold.
 	let net = http.NewClient("https://api.linear.app", http.Limits{MaxBodyBytes: 2147483647, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, []http.Credential{}) catch {
 	case http.InvalidClient:
@@ -58,8 +58,9 @@ func main() fails os.Exit needs Ambient {
 	}
 	let uploads = uploadhttp.New(remote, linear.UploadOrigin(), "", credentials, clock, fileWithin)
 	// auth runs `open` on the key page, as the original does. A program is looked up on
-	// the PATH it is given, so it gets this one's environment.
-	let opener = exec.NewHost().InheritEnv(process.Environ())
+	// the PATH it is given, so it gets this one's environment, without the key. It is the
+	// only program the CLI starts.
+	let opener = exec.NewHost().InheritEnv(credential.Without(process.Environ()))
 	let settings = tomlconfig.New(disk, cwd, home)
 	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawQueries: tracker, linear.RawChanges: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, cli.Workspace: cli.NewWorkspace(disk, cwd), fs.Files: disk, fs.Writes: disk } {
 		try cli.Run(process.Args())

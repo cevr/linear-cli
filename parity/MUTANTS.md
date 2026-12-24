@@ -254,7 +254,11 @@ Killed by `parity/writes.ts` (each run on the rows of one command):
 - `raw-hides-what-was-made`: one change made and one refused is told as a refusal.
 - `raw-reads-no-skip`, `raw-reads-no-alias`: a skipped field counts as unanswered, and an aliased
   `success` is not found.
-- `raw-hides-what-was-not-asked`: a payload without `success` is told as made, without a word.
+- `raw-claims-what-was-not-asked`: a change whose `success` was not asked for is told as made.
+- `raw-proves-what-was-not-asked`: the same change counts as proved, so nothing is said of it.
+- `raw-hides-what-was-not-asked`: beside a change that was made, nothing is said of it.
+- `raw-hides-the-unjudged-beside-a-refusal`: one change refused and one not judged is told as a
+  refusal of the whole document.
 - `no-deadline`: the exchange waits an hour longer than its deadline.
 - `program-prints-a-claim`: a command that only reads prints `Updated: ENG-1`. It compiles; the law
   over the source kills it.
@@ -267,6 +271,7 @@ Killed by `parity/writes.ts` (each run on the rows of one command):
 Killed by `parity/browser.ts`:
 
 - `browser-not-found`: `auth` gives `open` no environment, so it is never found.
+- `browser-gets-the-key`: `auth` gives `open` the whole environment, the key included.
 
 Killed by `--regressions=ENV`:
 

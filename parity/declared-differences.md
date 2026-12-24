@@ -57,10 +57,16 @@ Changes (the write matrix, `parity/writes.ts`):
 - `api graphql` sends a document as it was written and prints Linear's answer as the original
   does. For a mutation it also says what the answer proves, by its exit status and on standard
   error, where the original exits 0 for `success: false` and for a payload of null:
-  - every change made: exit 0. A payload whose `success` the document did not ask for counts
-    as made, and standard error says that it was not asked for;
-  - any change refused or unknown: exit 1, and a line `Changes: a made; b refused`. When some
-    were made and the others refused, it also says not to send the document again as it is;
+  - every change made (its `success` is true): exit 0;
+  - a change whose `success` the document did not ask for is not judged. Standard error says
+    `b: answered; success was not asked for, so its outcome is not judged`, and it does not
+    touch the exit status, which is then the original's: 0 when Linear answered without errors;
+  - any change refused, or one whose `success` was asked for unknown: exit 1, and a line
+    `Changes: a made; b refused` of the judged ones. When some were refused and others made or
+    not judged, it also says not to send the document again as it is. So a document with one
+    change made and one not judged exits 0 and tells both; with one refused and one not judged
+    it exits 1, because Linear refused something it was asked about;
+  - an answer with errors or another HTTP status: exit 1 as in the original, with its text;
   - a field that `@skip` or `@include` leaves out is no change. When none is left, exit 0 and
     `Changes: none`.
 - When the answer to a raw mutation is JSON but no plain success (errors, another HTTP status,
@@ -123,6 +129,9 @@ Prompts and auth (L5):
   untrimmed key and saves it trimmed). An empty key is
   `Invalid input: API key cannot be empty`. The key is saved only after Linear
   accepts it, 0600, as the original does. The parity entry never starts `open`.
+- `auth` starts `open` with the environment of the CLI without `LINEAR_API_KEY`, the one variable
+  that holds a secret of the CLI. The original passes the key on, one from `.env` too. No other
+  program is started.
 
 Config files (L6):
 

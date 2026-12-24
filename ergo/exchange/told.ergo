@@ -5,10 +5,11 @@ import strings
 // Told is Linear's answer to a mutation a person wrote, with what it proves. text is
 // what the raw command prints; it has one reader, Tell, so no command can print the
 // answer and drop the verdict, or the other way round.
-type Told { text Option[[]string], fields string, end verdict }
+type Told { text Option[[]string], fields []string, end verdict }
 
 // Tell prints Linear's answer, whatever it says, then what became of each change the
-// document asked for, and fails unless the answer proves them all.
+// document asked for. It fails when one was refused, or when nobody can say what became
+// of one whose success the document asked for; a change that is not judged is told so.
 func Tell(t Told) fails Refused | Unknown needs io.Stdout | io.Stderr {
 	match t.text {
 	case Some[[]string] as text:
@@ -16,13 +17,13 @@ func Tell(t Told) fails Refused | Unknown needs io.Stdout | io.Stderr {
 		io.Stdout.Println("")
 	case None:
 	}
-	if t.fields != "" { io.Stderr.Eprintln("Changes: " + t.fields) }
+	for line in t.fields { io.Stderr.Eprintln(line) }
 	match t.end {
 	case denied as d:
 		return Refused{Message: d.Message}
 	case open as u:
 		return unknown(u.Message)
-	case proved:
+	case proved, unproved:
 	}
 }
 
@@ -38,25 +39,26 @@ func answerText(r reply) Option[[]string] {
 	}
 }
 
-// listed names what became of each change, or nothing when a plain success said it all.
-func listed(fields []field, end verdict) string {
-	if len(fields) == 0 { return "none, @skip or @include left every field out" }
-	let mut parts = []string{}
-	let mut worth = end != proved
+// listed names what became of each change, a line each: the judged ones together, unless a
+// plain success said it all, then each that is not judged.
+func listed(fields []field, end verdict) []string {
+	if len(fields) == 0 { return []string{"Changes: none, @skip or @include left every field out"} }
+	let mut judged = []string{}
+	let mut others = []string{}
 	for f in fields {
-		let mut word = match f.Shown {
+		match f.Shown {
 		case made:
-			"made"
+			judged = judged.Append(f.Key + " made")
 		case refused:
-			"refused"
+			judged = judged.Append(f.Key + " refused")
 		case unsaid:
-			"unknown"
+			judged = judged.Append(f.Key + " unknown")
+		case unjudged:
+			others = others.Append(f.Key + ": answered; success was not asked for, so its outcome is not judged")
 		}
-		if !f.Asked {
-			word = word + " (its success was not asked for)"
-			worth = true
-		}
-		parts = parts.Append(f.Key + " " + word)
 	}
-	if worth { strings.Join(parts, "; ") } else { "" }
+	if end == proved || len(judged) == 0 { return others }
+	let mut lines = []string{"Changes: " + strings.Join(judged, "; ")}
+	for line in others { lines = lines.Append(line) }
+	lines
 }

@@ -169,11 +169,10 @@ func sayingsOf(errors Option[answer.Data]) sayings {
 	so
 }
 
-// said is the "success" of a payload under the names it was asked for, or None when it
-// is not a boolean. One that was not asked for is true: the payload is there.
-func said(payload json.Value, names []string) Option[bool] {
-	if len(names) == 0 { return Some[bool]{Value: true} }
-	match member(Some[json.Value]{Value: payload}, names[0]) {
+// said is the "success" of a payload under the name it was asked for, or None when it
+// is not a boolean.
+func said(payload json.Value, name string) Option[bool] {
+	match member(Some[json.Value]{Value: payload}, name) {
 	case Some[json.Value] as v:
 		match v.Value {
 		case json.Boolean as b:
@@ -188,7 +187,8 @@ func said(payload json.Value, names []string) Option[bool] {
 
 // judged is what the answer says of each change the request asked for. A change is
 // refused only by Linear's own word: success false, an error at the change itself, or a
-// request that failed as a whole, before any change ran.
+// request that failed as a whole, before any change ran. One whose "success" the request
+// did not ask for is never made: at best Linear answered.
 func judged(r reply, asked []graphql.Field) []field {
 	let data = Some[json.Value]{Value: answer.Value(answer.Get(r.Answer, "data").GetOr(answer.NewData([]string{})))}
 	let errors = sayingsOf(answer.Get(r.Answer, "errors"))
@@ -212,24 +212,29 @@ func judged(r reply, asked []graphql.Field) []field {
 		let key = asked[i].Key
 		let failed = slices.Contains(errors.At, key)
 		let inside = slices.Contains(errors.Inside, key)
+		let blind = len(asked[i].Success) == 0
 		let so shown = match payloads[i] {
 		case Some[json.Value] as p:
-			match said(p.Value, asked[i].Success) {
-			case Some[bool] as yes:
-				if yes.Value {
-					if plain || good && !failed && !inside && !errors.Loose { made } else { unsaid }
-				} else if plain || saysNo {
-					refused
-				} else {
+			if blind {
+				unjudged
+			} else {
+				match said(p.Value, asked[i].Success[0]) {
+				case Some[bool] as yes:
+					if yes.Value {
+						if plain || good && !failed && !inside && !errors.Loose { made } else { unsaid }
+					} else if plain || saysNo {
+						refused
+					} else {
+						unsaid
+					}
+				case None:
 					unsaid
 				}
-			case None:
-				unsaid
 			}
 		case None:
-			if whole || saysNo && failed && !inside { refused } else { unsaid }
+			if whole || saysNo && failed && !inside { refused } else if blind && plain { unjudged } else { unsaid }
 		}
-		fields = fields.Append(field{Key: key, Shown: so, Asked: len(asked[i].Success) > 0})
+		fields = fields.Append(field{Key: key, Shown: so})
 	}
 	fields
 }
@@ -258,9 +263,9 @@ func Raw(l Line, mutation graphql.Mutation, variables json.Value) Told fails cre
 	let token = try l.credentials.Load()
 	match post(l, token, graphql.MutationText(mutation), variables) {
 	case unsent as u:
-		Told{text: None, fields: "", end: denied{Message: u.Reason}}
+		Told{text: None, fields: []string{}, end: denied{Message: u.Reason}}
 	case lost as x:
-		Told{text: None, fields: "", end: open{Message: x.Reason}}
+		Told{text: None, fields: []string{}, end: open{Message: x.Reason}}
 	case arrived as a:
 		let r = replyOf(a)
 		let fields = judged(r, graphql.Fields(mutation, variables))

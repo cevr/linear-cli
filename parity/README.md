@@ -124,8 +124,10 @@ answer: whole, empty, null, `success: false`, errors with and without data, each
 of HTTP status, bodies cut short, dropped connections, a server that never answers and
 redirects. Each cell states its outcome: DONE (exit 0, says what changed), REFUSED
 (exit 1, claims nothing) or UNKNOWN (exit 1, says the change may or may not have been
-made and was not retried). `api graphql` always prints the JSON that arrived; for a document of
-several changes it has PARTLY too (exit 1, names what was made and what was refused). The law
+made and was not retried). `api graphql` always prints the JSON that arrived, and has two more:
+PARTLY (exit 1, some changes were refused and not all of them: it names each) and NOT JUDGED
+(exit 0, Linear answered without errors, and the document did not ask for a change's `success`:
+it says that this outcome is not judged). "made" is said only of a `success: true`. The law
 also checks that a change is sent at most once, asks for
 `success` (a raw document goes out as it was written), and ends within its deadline. Two laws read
 the source: only `ergo/claims` has words that claim a change, and only `ergo/exchange` judges an
@@ -136,7 +138,7 @@ entry reads neither variable. `--row=NAME` runs the rows whose names start so, a
 `--source=DIR` reads other sources.
 
 `bun parity/browser.ts --native=PATH` runs `auth` of the shipping binary with a fake `open`
-on its PATH, which records what it was given.
+on its PATH, which records what it was given: the address, and the environment without the key.
 
 # Error and argv properties
 

@@ -421,7 +421,7 @@ func Read(f first) Option[string] fails io.ReadFailed {
 `timeout.After` ends `Send` on both routes. On the native route it does not end `SendInto`: with a
 server that accepts and never answers, the program below still waited when it was stopped after 5
 seconds. `file download`, which uses `SendURL`, waits in the same way. The port reads every answer
-through these two, so 21 of the 396 cells of `parity/writes.ts` fail on a native build, all of them
+through these two, so 21 of the 404 cells of `parity/writes.ts` fail on a native build, all of them
 a server that goes silent before or inside its answer.
 
 ```
