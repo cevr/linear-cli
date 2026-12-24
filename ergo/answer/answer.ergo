@@ -18,10 +18,23 @@ func Value(d Data) json.Value {
 	}
 }
 
-// Answer is a GraphQL answer: its members, or none when it is not an object.
-type Answer { members []Member }
+// Answer is a GraphQL answer: its members, or none when it is not an object; bare is the
+// text of such an answer. No JSON came when came is false.
+type Answer { members []Member, bare []string, came bool }
 
-func NoAnswer() Answer { Answer{members: []Member{}} }
+func NoAnswer() Answer { Answer{members: []Member{}, bare: []string{}, came: false} }
+
+// Whole is the text of the answer, in pieces, when JSON came.
+func Whole(a Answer) Option[[]string] {
+	if !a.came { return None }
+	if len(a.bare) > 0 { return Some[[]string]{Value: a.bare} }
+	let mut all = []string{}
+	for m in a.members {
+		all = all.Append(if len(all) == 0 { "{" } else { "," } + "\"" + m.Key + "\":")
+		for piece in m.Value.pieces { all = all.Append(piece) }
+	}
+	Some[[]string]{Value: if len(all) == 0 { []string{"{}"} } else { all.Append("}") }}
+}
 
 // Get is the member of that name; the last one counts, as in JSON.parse.
 func Get(a Answer, name string) Option[Data] {

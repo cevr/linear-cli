@@ -69,3 +69,14 @@ test ScanDropsWhiteSpace {
 		assert false
 	}
 }
+
+// BadBytesAreReplaced: bytes that are no UTF-8 print as the original's decoder reads them.
+test BadBytesAreReplaced {
+	let mut text = strings.NewBuilder()
+	text.WriteString("{\"data\":\"x")
+	text.WriteByte(255)
+	text.WriteByte(254)
+	text.WriteString("y\"}")
+	let got = try scanned(text.String(), []uint8{})
+	assert Text(Get(got, "data").GetOr(NewData([]string{}))) == "\"x\ufffd\ufffdy\""
+}

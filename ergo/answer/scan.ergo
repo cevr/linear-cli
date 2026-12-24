@@ -2,6 +2,7 @@
 // of each member of the answer without its white space, and no copy of the rest: a
 // decoded tree of a 50 MB answer is many times its text.
 import json
+import linearport/ecma
 import strings
 
 // MaxNesting is past what the original's own stack printed (it failed between
@@ -54,9 +55,10 @@ func NewScan() Scan {
 func plain(c byte) bool { c >= 32 && c < 127 && c != '"' && c != '\\' }
 func space(c byte) bool { c == ' ' || c == '\t' || c == '\n' || c == '\r' }
 
-// recoded is the text of a string as json.Encode writes it.
+// recoded is the text of a string as json.Encode writes it, bytes that are no UTF-8
+// replaced as the original's decoder does.
 func recoded(text string) string fails Malformed {
-	let read = json.Decode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, "\""+text+"\"") catch {
+	let read = json.Decode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, "\""+ecma.Text(text)+"\"") catch {
 	case _:
 		return Malformed{Reason: "invalid text in a string"}
 	}
@@ -297,12 +299,12 @@ func End(s mut Scan) Answer fails Malformed {
 	}
 	if s.at == inWord { try wordEnded(s) }
 	if s.at != done { return Malformed{Reason: "unexpected end of the text"} }
-	if s.object { return Answer{members: s.members} }
+	if s.object { return Answer{members: s.members, bare: []string{}, came: true} }
 	if s.out.Len() > 0 { cut(s) }
 	let whole = NewData(s.pieces)
 	// The original takes a bare string as the answer's error text.
-	Answer{members: if strings.HasPrefix(First(whole), "\"") { []Member{Member{Key: "error", Value: whole}} } else { []Member{} }}
+	Answer{members: if strings.HasPrefix(First(whole), "\"") { []Member{Member{Key: "error", Value: whole}} } else { []Member{} }, bare: Pieces(whole), came: true}
 }
 
 // Raw is the text as it came, up to 1 MiB.
-func Raw(s Scan) string { strings.TrimPrefix(s.raw.String(), "\ufeff") }
+func Raw(s Scan) string { ecma.Text(strings.TrimPrefix(s.raw.String(), "\ufeff")) }
