@@ -216,7 +216,7 @@ func values(c Command, texts Map[string, []string], operands []string) Values fa
 	Values{flags: flags, operands: operands}
 }
 
-// Parse reads args against root. --help and --version are read at any place,
+// Parse reads args against root; version is the line --version prints. --help and --version are read at any place,
 // before any other flag is judged.
 func Parse(root Command, version string, args []string) Parsed fails Refused {
 	let split = slices.Index(args, "--")
@@ -277,7 +277,7 @@ func Parse(root Command, version string, args []string) Parsed fails Refused {
 			case Problem as p:
 				return refused(path, command, []Problem{p})
 			}
-			return Say{Text: if f.Name == "help" { Help(path, command) } else { root.Name + " v" + version }}
+			return Say{Text: if f.Name == "help" { Help(path, command) } else { version }}
 		case None:
 		}
 	}

@@ -18,7 +18,18 @@ func Comment(w Writes, id linear.Selector, body string) linear.CommentCreated fa
 	linear.CommentCreated{Id: "comment", Url: "https://linear.app/comment/comment"}
 }
 type WorkflowSnapshot { states []linear.WorkflowState } implements linear.Workflow
-func NewWorkflowSnapshot(states []linear.WorkflowState) WorkflowSnapshot                                                                                     { WorkflowSnapshot{states: states} }
+
+// NewWorkflowSnapshot keeps the first state of each id.
+func NewWorkflowSnapshot(states []linear.WorkflowState) WorkflowSnapshot {
+	let mut kept = []linear.WorkflowState{}
+	for s in states {
+		let mut known = false
+		for k in kept { if k.Id == s.Id { known = true } }
+		if !known { kept = kept.Append(s) }
+	}
+	WorkflowSnapshot{states: kept}
+}
+
 func States(w WorkflowSnapshot, teamId string) []linear.WorkflowState fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError { w.states }
 
 // The raw provider is deliberately independent of Writer: a caller chooses

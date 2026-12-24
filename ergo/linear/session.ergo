@@ -1,6 +1,8 @@
 import linearport/credential
 
 // Sessions checks a token a person gave before anything keeps it.
+//
+// law-exempt: only Linear knows which keys are good; cli's test AuthChecksBeforeKeeping states what a refusal must stop.
 type Sessions {
 	Verify(token credential.Token) Viewer fails ApiError | AuthError,
 }

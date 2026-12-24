@@ -1,7 +1,8 @@
 import linearport/commandline
 
-// version is package.json's; scripts/version.ts rewrites it.
-let version = "0.7.0"
+// version is the --version line. Its number is package.json's: scripts/version.ts
+// rewrites it, and scripts/release.ts looks for this text in each binary.
+let version = "linear v0.7.0"
 
 // root is the command tree. Its words are the original's; a flag is declared beside
 // the command that reads it.

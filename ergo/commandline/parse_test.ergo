@@ -13,7 +13,7 @@ func sample() Command {
 
 // told is what a command line comes to, in one text.
 func told(args []string) string {
-	let parsed = Parse(sample(), "1.0.0", args) catch {
+	let parsed = Parse(sample(), "tool v1.0.0", args) catch {
 	case Refused as e:
 		return e.Text
 	}

@@ -35,7 +35,7 @@ func reason(cause http.Cause) string {
 func Download(r Remote, u linear.UploadURL) linear.Downloaded fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
 	let token = try r.credentials.Load()
 	let public = linear.UploadText(u)
-	let secret = credential.Bind(token, r.origin) catch {
+	let secret = http.ForOrigin(r.origin, "Authorization", credential.Secret(token)) catch {
 	case http.InvalidClient as e:
 		return linear.ApiError{Message: "Download failed: " + e.Reason}
 	}

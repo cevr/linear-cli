@@ -1,0 +1,51 @@
+// Package tokenfile keeps the API key in ~/.config/linear/token. A key there
+// comes before the environment's.
+import filepath
+import fs
+import linearport/credential
+import strings
+
+type File { files fs.Files, writes fs.Writes, home string, env Option[string] } implements credential.Credentials
+
+func New(files fs.Files, writes fs.Writes, home string, env Option[string]) File {
+	File{files: files, writes: writes, home: home, env: env}
+}
+
+func folder(f File) string { filepath.Join([]string{f.home, ".config", "linear"}) }
+
+func Load(f File) credential.Token fails credential.NoToken | credential.ConfigError {
+	let path = filepath.Join([]string{folder(f), "token"})
+	let text = f.files.ReadFile(path) catch {
+	case fs.NotFound:
+		""
+	case fs.Denied:
+		return credential.ConfigError{Message: "Failed to read token file: permission denied"}
+	case fs.Failed as e:
+		return credential.ConfigError{Message: "Failed to read token file: " + e.Reason}
+	}
+	if strings.TrimSpace(text) != "" { return try credential.FromSecret(text) }
+	match f.env {
+	case Some[string] as e:
+		try credential.Given(e.Value)
+	case None:
+		credential.NoToken
+	}
+}
+
+// Save writes the token file with owner-only access (0600).
+func Save(f File, t credential.Token) fails credential.ConfigError {
+	f.writes.MkdirAll(folder(f)) catch {
+	case fs.Denied:
+		return credential.ConfigError{Message: "Failed to create config directory: permission denied"}
+	case fs.Failed as e:
+		return credential.ConfigError{Message: "Failed to create config directory: " + e.Reason}
+	}
+	f.writes.WriteFileMode(filepath.Join([]string{folder(f), "token"}), credential.Secret(t).Reveal(), fs.Private()) catch {
+	case fs.NotFound:
+		return credential.ConfigError{Message: "Failed to save token: no such directory"}
+	case fs.Denied:
+		return credential.ConfigError{Message: "Failed to save token: permission denied"}
+	case fs.Failed as e:
+		return credential.ConfigError{Message: "Failed to save token: " + e.Reason}
+	}
+}

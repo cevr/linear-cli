@@ -1,4 +1,5 @@
 import fstest
+import linearport/credential
 
 // The generator builds only an in-memory file provider, never Ambient.
 // Fixed process cases separately cover file-before-environment precedence.
@@ -13,7 +14,7 @@ func NewFile(home string, env Option[string]) File {
 test SavedTokenIsOwnerOnly {
 	let disk = fstest.NewMemory()
 	let file = New(disk, disk, "h", None)
-	try Save(file, try FromSecret("  lin_api_k \n"))
+	try Save(file, try credential.FromSecret("  lin_api_k \n"))
 	assert (try disk.Stat("h/.config/linear/token")).Perm == 384
 	assert try disk.ReadFile("h/.config/linear/token") == "lin_api_k"
 }

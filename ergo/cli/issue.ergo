@@ -90,9 +90,19 @@ func issueRead(command string, v commandline.Values) fails os.Exit | linear.Inva
 		return
 	}
 	let options = linear.DetailsOptions{Comments: commandline.Enabled(v, commentsFlag), Children: commandline.Enabled(v, childrenFlag), Relations: commandline.Enabled(v, relationsFlag)}
-	let details = try tasks.Transform(selectors, 4, func(id linear.Selector) linear.Details fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Reader {
-		linear.Reader.Issue(id, options)
-	})
+	let details = tasks.Transform(selectors, 4, func(id linear.Selector) linear.Details fails Unread needs linear.Reader { try readIssue(id, options) }) catch {
+	case Unread as u:
+		match u.Why {
+		case Refused as w:
+			return w.Cause
+		case KeyRefused as w:
+			return w.Cause
+		case NoKey:
+			return credential.NoToken
+		case BadConfig as w:
+			return w.Cause
+		}
+	}
 	if commandline.Enabled(v, asJson) {
 		let mut rows = []WireDetails{}
 		for d in details { rows = rows.Append(wireDetails(d)) }
@@ -100,6 +110,24 @@ func issueRead(command string, v commandline.Values) fails os.Exit | linear.Inva
 		return
 	}
 	for d in details { renderDetails(d) }
+}
+
+// Unread is why one issue of a bulk read failed. The native compiler refuses a
+// task that fails with more than one type (GAPS.md), so the task carries one.
+type Unread { Why Unreadable }
+type Unreadable = Refused{Cause linear.ApiError} | KeyRefused{Cause linear.AuthError} | NoKey{} | BadConfig{Cause credential.ConfigError}
+
+func readIssue(id linear.Selector, options linear.DetailsOptions) linear.Details fails Unread needs linear.Reader {
+	linear.Reader.Issue(id, options) catch {
+	case linear.ApiError as e:
+		return Unread{Why: Refused{Cause: e}}
+	case linear.AuthError as e:
+		return Unread{Why: KeyRefused{Cause: e}}
+	case credential.NoToken:
+		return Unread{Why: NoKey}
+	case credential.ConfigError as e:
+		return Unread{Why: BadConfig{Cause: e}}
+	}
 }
 
 func issueList(v commandline.Values) fails linear.InvalidInput | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Reader | io.Stdout {

@@ -36,4 +36,18 @@ type DetailsOptions { Comments bool, Children bool, Relations bool }
 type Reader {
 	MyIssues(state Option[string], limit int) []Summary fails ApiError | AuthError | credential.NoToken | credential.ConfigError,
 	Issue(id Selector, options DetailsOptions) Details fails ApiError | AuthError | credential.NoToken | credential.ConfigError,
+
+	// OnlyWhatIsAsked: an issue holds comments, children and relations exactly
+	// when they were asked for, so None never means "there are none".
+	law OnlyWhatIsAsked(key string, options DetailsOptions) {
+		let id = ParseSelector(key) catch {
+		case InvalidInput:
+			return true
+		}
+		let d = Issue(id, options) catch {
+		case ApiError, AuthError, credential.NoToken, credential.ConfigError:
+			return true
+		}
+		(options.Comments || d.Comments == None) && (options.Children || d.Children == None) && (options.Relations || d.Relations == None)
+	},
 }

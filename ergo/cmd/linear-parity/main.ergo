@@ -6,6 +6,7 @@ import linearport/cli
 import linearport/credential
 import linearport/graphqlhttp
 import linearport/linear
+import linearport/tokenfile
 import linearport/tomlconfig
 import linearport/uploadhttp
 import os
@@ -47,7 +48,7 @@ func main() fails os.Exit needs Ambient {
 	}
 	let origin = try loopback(process.Getenv("LINEAR_PARITY_ORIGIN"))
 	let storage = try loopback(process.Getenv("LINEAR_PARITY_STORAGE_ORIGIN"))
-	let credentials = credential.New(disk, disk, home, process.Getenv("LINEAR_API_KEY"))
+	let credentials = tokenfile.New(disk, disk, home, process.Getenv("LINEAR_API_KEY"))
 	let net = http.NewClient(origin, http.Limits{MaxBodyBytes: 8000000, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, []http.Credential{}) catch {
 	case http.InvalidClient:
 		return os.Exit{Code: 1, Message: "Parity requires a loopback API origin"}

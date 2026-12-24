@@ -16,8 +16,24 @@ ergo test ergo/graphql --seed 42
 ergo test ergo/memory --seed 42
 ```
 
-`linear` declares the replaceable tracker and its law. `credential` owns token
-construction and the file-before-environment rule. `graphqlhttp` implements the
+| Folder                                | What it holds                                                                                                                                                               |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linear/`                             | The domain: issues, selectors, writes, uploads, settings, and the contracts `Tracker`, `Reader`, `Workflow`, `Writer`, `Uploads`, `Sessions` and `Settings` with their laws |
+| `credential/`                         | The API key: `Token`, and the contract `Credentials` with its laws                                                                                                          |
+| `graphql/`                            | The parser of GraphQL documents                                                                                                                                             |
+| `memory/`                             | The domain's contracts over snapshots; `ergo test` runs their laws here                                                                                                     |
+| `graphqlhttp/`, `uploadhttp/`         | The domain's contracts over Linear's GraphQL API and its upload host                                                                                                        |
+| `tokenfile/`, `tomlconfig/`, `files/` | The key file, the TOML settings, and saved downloads                                                                                                                        |
+| `commandline/`                        | Command lines and help, for any command tree                                                                                                                                |
+| `cli/`                                | linear's commands: what each reads, prints and exits with                                                                                                                   |
+| `cmd/linear/`                         | The binary: the only place that chooses live providers                                                                                                                      |
+| `cmd/linear-parity/`                  | The same program for the offline fake                                                                                                                                       |
+
+This folder is one module (`ergo.mod`) and needs nothing outside it to build.
+`MEASURE.md` compares it with the TypeScript original; `GAPS.md` lists what the
+compiler could not do for it.
+
+`credential` owns token construction; `tokenfile` the file-before-environment rule. `graphqlhttp` implements the
 tracker over a captured HTTP provider; `memory` holds snapshots. `cli` prints
 the process contract. Only `cmd/` selects providers. Domain absence is an Ergo
 `Option`; JSON omission is chosen only at the output boundary.
@@ -47,7 +63,7 @@ create feeds the create machine in its order, each input from its flag or from
 a prompt. Prompts draw on standard error; with no terminal they fail
 `prompt.NotInteractive`. Only `main` binds `term.NewHost()`, `io.NewErrors()`
 and `exec.NewHost()`; the parity entry binds an empty `exec.Script`, so it
-never starts `open`. Tests in `cli` and `credential` play scripted keys.
+never starts `open`. Tests in `cli` play scripted keys.
 
 L6 reads `linear.Settings` (the default team of `issue create`) from TOML with
 std `toml`: `./.linear.toml`, else `./linear.toml`, else
@@ -76,4 +92,4 @@ Effect service tags and layers are replaced by operation types and contexts;
 runtime schema classes by checked records and derived codecs; tagged errors by
 typed failures and a total catch. The SDK's lazy object fetches are not copied:
 each read selects only its needed fields. `measure.sh` measures both programs and
-writes `MEASUREMENTS.md`.
+writes `MEASURE.md`.

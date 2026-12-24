@@ -16,6 +16,8 @@ let allowMutationFlag = commandline.Flag{Name: "allow-mutation", Alias: "", Kind
 
 // Workspace is the folder a query file must be in: its path, and a path
 // with every symbolic link in it resolved.
+//
+// law-exempt: its one provider is the host's disk, which no law run can make; parity suite L3 states what links resolve to.
 type Workspace {
 	Dir() string,
 	Resolve(path string) string fails fs.NotFound | fs.Denied | fs.Failed,

@@ -181,6 +181,8 @@ type Downloaded { Bytes string, ContentType Option[string], Disposition Option[s
 
 // Uploads reads a file a user attached to an issue. A provider sends the
 // credential only to the upload origin; a redirect target never receives it.
+//
+// law-exempt: where the credential goes is not in what Download gives; std http.Credential binds it to its origin, and the parity suite L4 watches both hosts.
 type Uploads {
 	Download(u UploadURL) Downloaded fails ApiError | AuthError | credential.NoToken | credential.ConfigError,
 }

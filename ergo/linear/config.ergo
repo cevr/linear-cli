@@ -6,6 +6,8 @@ type Defaults { TeamId Option[string] }
 
 // Settings reads the defaults. A file that is there but not valid is a
 // ConfigError, never silently no defaults.
+//
+// law-exempt: which file counts is a fact of the provider's disk, not of Defaults; tomlconfig states it as ProjectFileFirst.
 type Settings {
 	Defaults() Defaults fails credential.ConfigError,
 }
