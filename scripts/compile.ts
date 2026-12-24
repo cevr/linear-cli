@@ -43,7 +43,7 @@ export function compile(pkg: string, out: string, platform?: string): "native" |
   const target = platform ? ["--platform", platform] : [];
   const done = spawnSync(ergo(), ["build", ...target, "-o", out, pkg], {
     cwd: root,
-    stdio: "inherit",
+    stdio: ["ignore", 2, 2],
   });
   if (done.status !== 0) throw new Error(`ergo build ${pkg} exited ${done.status}`);
   return "go";

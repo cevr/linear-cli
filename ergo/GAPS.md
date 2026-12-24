@@ -136,7 +136,7 @@ func main() {}
 ## 5. Native: `SendURL` refuses a malformed percent escape
 
 The Go route and the original send `/%.txt` as it is. The native `std/http/fetchremotenative.ergo:62`
-parses the whole URL with `url.Parse`, and names the origin as the fault, which is right here.
+parses the whole URL with `url.Parse`, and its message blames the origin, which is valid.
 `fetchlocalnative.ergo` has the web parse (`fetchWebParse`) that would accept it. On a native build five of the 60
 L4 parity cases fail for this alone: `regression-L4-upload-14`, `-17`, `-18`, `-24` and `-58`.
 
