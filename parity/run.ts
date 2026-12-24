@@ -45,7 +45,11 @@ const phase = phaseArg ? Number(phaseArg.split("=")[1]) : 6;
 const caseArg = process.argv.find((x) => x.startsWith("--case="))?.split("=")[1];
 const seeds = process.argv.find((x) => x.startsWith("--seed="))?.split("=")[1];
 const property = process.argv.find((x) => x.startsWith("--property="))?.split("=")[1];
+// --record keeps the original's live runs as records: of a whole regression suite
+// that has none, or of the one fixed case --case names.
+const record = process.argv.includes("--record");
 const usage = process.argv.includes("--usage");
+if (record && !live) throw new Error("--record needs --live");
 if (usage && !live) throw new Error("--usage has no records; run it with --live");
 let all = usage ? usageCases : seeds ? generatedCases(Number(seeds)) : cases;
 const regressions = process.argv.find((arg) => arg.startsWith("--regressions="))?.slice(14);
@@ -64,7 +68,7 @@ const records =
     ? frozen(
         property ? "property" : `regressions-${regressions}`,
         property ?? seeds ?? 42,
-        Boolean(caseArg),
+        selected.length < all.length,
       )
     : undefined;
 
@@ -194,16 +198,18 @@ async function run(c: Case, from?: string): Promise<Result> {
   if (c.scenario === "duplicate-names")
     w.issues[0]!.description =
       "[trace.txt](https://uploads.linear.app/a) [trace.txt](https://uploads.linear.app/b) [trace.txt](https://uploads.linear.app/a)";
-  const fake = fakeLinear(w, c.failure, 0, c.apiError);
+  const fake = fakeLinear(w, c.failure, 0, c.apiError, c.answer);
   const dir = await mkdtemp(`${scratch}/case-${c.name}-`);
   for (const [name, text] of Object.entries(c.files ?? {})) {
     const file = join(dir, name);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, text, { mode: 0o644 });
   }
-  if (c.tokenFile) {
+  if (c.tokenFile || c.tokenText !== undefined) {
     await mkdir(join(dir, ".config/linear"), { recursive: true });
-    await writeFile(join(dir, ".config/linear/token"), "pilot-test-token\n", { mode: 0o600 });
+    await writeFile(join(dir, ".config/linear/token"), c.tokenText ?? "pilot-test-token\n", {
+      mode: 0o600,
+    });
   }
   if (c.symlink) {
     const outside = join(scratch, "outside-query.graphql");
@@ -231,7 +237,8 @@ async function run(c: Case, from?: string): Promise<Result> {
     NO_COLOR: "1",
     TZ: "UTC",
   };
-  if (!c.noToken) env.LINEAR_API_KEY = c.badEnvToken ? "wrong-fixture-token" : "pilot-test-token";
+  if (!c.noToken)
+    env.LINEAR_API_KEY = c.envToken ?? (c.badEnvToken ? "wrong-fixture-token" : "pilot-test-token");
   if (env.HOME !== dir) throw new Error("runner-uses-owner-home survived");
   const command = from ?? shim ?? candidate ?? join(root, "bin/linear-ergo-parity");
   let out = "",
@@ -324,6 +331,7 @@ async function run(c: Case, from?: string): Promise<Result> {
   }
 }
 
+const taped: Record<string, Result> = {};
 const agreement: { name: string; reason?: string }[] = [];
 let differences = 0;
 let details = 0;
@@ -355,9 +363,10 @@ for (const c of selected) {
     "config-malformed",
     "config-invalid-type",
     "view-interactive-no-terminal",
+    "start-interactive-no-terminal",
     "create-interactive-no-terminal",
   ]);
-  // view and create --interactive with no terminal: the original quit as an
+  // view, start and create --interactive with no terminal: the original quit as an
   // interrupt (130); the port refuses with status 1 (declared).
   const wantedStatus = c.expectedStatus ?? (failures.has(c.name) ? 1 : 0);
   if (!usage && !regressions && actual.status !== wantedStatus)
@@ -367,6 +376,7 @@ for (const c of selected) {
   // The original's run of this case, byte for byte as it was.
   const said = live ? await run(c, originalDir) : undefined;
   if (said) agreement.push({ name: c.name, reason: whyDifferent(c, said, actual) });
+  if (said) taped[c.name] = said;
   const path = join(import.meta.dir, "cases", c.name);
   if (regressions && c.declared === "q101") {
     // q101: the port refuses non-empty user information and non-443 ports
@@ -468,6 +478,24 @@ for (const c of selected) {
 }
 if (differences) throw new Error(`${differences} of ${selected.length} cases differ`);
 records?.done();
+if (record) {
+  if (Boolean(regressions) === Boolean(caseArg) || property || (seeds && !regressions))
+    throw new Error("--record keeps one whole regression suite or one fixed case");
+}
+if (record && caseArg) {
+  const path = join(import.meta.dir, "cases", caseArg);
+  const said = taped[caseArg]!;
+  await writeFile(join(path, "expected.out"), said.out);
+  await writeFile(join(path, "expected.err"), said.err);
+  await writeFile(join(path, "expected.status"), String(said.status));
+  await writeFile(join(path, "expected.files"), JSON.stringify(said.files));
+  await writeFile(join(path, "expected.mutations"), JSON.stringify(said.mutations));
+} else if (record) {
+  const name = `regressions-${regressions}-${seeds ?? 42}.json`;
+  await writeFile(join(import.meta.dir, "frozen", name), `${JSON.stringify(taped, null, 1)}\n`, {
+    flag: "wx",
+  });
+}
 const tally = process.argv.find((arg) => arg.startsWith("--agree="))?.slice("--agree=".length);
 if (tally) await writeFile(tally, JSON.stringify(agreement));
 if (details) console.log(`${details} refusals compared up to their declared own detail`);

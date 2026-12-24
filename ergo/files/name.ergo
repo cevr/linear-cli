@@ -1,4 +1,5 @@
 import hex
+import linearport/ecma
 import linearport/linear
 import strings
 import utf8
@@ -107,7 +108,7 @@ func nonEmpty(value Option[string]) Option[string] {
 	case None:
 		None
 	case Some[string] as v:
-		if strings.TrimSpace(v.Value) == "" { None } else { v }
+		if ecma.Blank(v.Value) { None } else { v }
 	}
 }
 

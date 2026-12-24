@@ -78,7 +78,7 @@ export function regressionCases(phase: string, seed: number): Case[] {
     files?: Record<string, string>,
   ): Case => ({
     name: `regression-${phase}-${name}`,
-    phase: { L0: 0, L3: 3, L4: 4, LUTF8: 4 }[phase] ?? 3,
+    phase: { L0: 0, L3: 3, L4: 4, L7: 6, LUTF8: 4 }[phase] ?? 3,
     args,
     seed,
     expectedStatus: status,
@@ -188,7 +188,159 @@ export function regressionCases(phase: string, seed: number): Case[] {
       ...make(`upload-${i}`, ["file", "download", u.url, "--json"], u.status),
       declared: u.declared ? "q101" : undefined,
     }));
+  if (phase === "L7") return [...keyCases(seed), ...answerCases(seed)];
   throw new Error(`Unknown regression phase ${phase}`);
+}
+
+// Text around and inside an API key, from the environment and from the token
+// file: the original trims the file as String.prototype.trim does, and fetch
+// strips the spaces, tabs and line ends around a header's value.
+function keyCases(seed: number): Case[] {
+  const key = "pilot-test-token";
+  const texts: [string, string, envStatus: number, fileStatus: number][] = [
+    ["newline", `${key}\n`, 0, 0],
+    ["return-newline", `${key}\r\n`, 0, 0],
+    ["leading-space", ` ${key}`, 0, 0],
+    ["trailing-space", `${key} `, 0, 0],
+    ["tabs", `\t${key}\t\r`, 0, 0],
+    ["leading-newline", `\n${key}`, 0, 0],
+    ["empty", "", 1, 1],
+    ["spaces", "  ", 1, 1],
+    ["only-newline", "\n", 1, 1],
+    ["byte-order-mark", `\ufeff${key}`, 1, 0],
+    ["no-break-space", `${key}\u00a0`, 1, 0],
+    ["next-line", `${key}\u0085`, 1, 1],
+    ["inner-newline", `${key}\n${seed}`, 1, 1],
+    ["wide", `${key}\u{1f680}`, 1, 1],
+  ];
+  const whoami = { phase: 6, args: ["auth", "whoami"], seed };
+  const envOnly = (name: string, envToken: string, args: string[], expectedStatus: number) => ({
+    ...whoami,
+    name: `regression-L7-key-${name}`,
+    envToken,
+    args,
+    expectedStatus,
+  });
+  const download = ["file", "download", "https://uploads.linear.app/a.txt", "--json"];
+  return [
+    ...texts.flatMap(([name, text, env, file]): Case[] => [
+      envOnly(`env-${name}`, text, whoami.args, env),
+      {
+        ...whoami,
+        name: `regression-L7-key-file-${name}`,
+        noToken: true,
+        tokenText: text,
+        expectedStatus: file,
+      },
+    ]),
+    envOnly(
+      "comment-newline",
+      `${key}\n`,
+      ["issue", "comment", "ENG-123", "--body", "Ready", "--json"],
+      0,
+    ),
+    envOnly("download-newline", `${key}\n`, download, 0),
+    envOnly("download-spaces", "  ", download, 1),
+    envOnly("download-wide", `${key}\u{1f680}`, download, 1),
+  ];
+}
+
+// Answers the fake's schema never gives: refused, empty, not JSON, large and
+// deep ones. The original takes an answer as done only with HTTP 2xx, a JSON
+// Content-Type, truthy data and no errors.
+function answerCases(seed: number): Case[] {
+  const json = "application/json";
+  const raw = ["api", "graphql", "--query", "query { viewer { id } }"];
+  const mutation = [
+    "api",
+    "graphql",
+    "--allow-mutation",
+    "--query",
+    'mutation { issueArchive(id: "ENG-123") { success } }',
+  ];
+  const view = ["issue", "view", "ENG-123", "--json"];
+  const cases: Case[] = [];
+  const add = (
+    name: string,
+    expectedStatus: number,
+    body: string,
+    { status = 200, type = json, args = raw } = {},
+  ) =>
+    cases.push({
+      name: `regression-L7-answer-${name}`,
+      phase: 6,
+      seed,
+      args,
+      answer: { status, type, body },
+      expectedStatus,
+    });
+  const nested = (levels: number) => `${'{"a":'.repeat(levels)}${seed}${"}".repeat(levels)}`;
+  const done = `{"data":{"a":${seed}}}`;
+
+  add("null-data", 1, '{"data":null}');
+  add("null-data-mutation", 1, '{"data":null}', { args: mutation });
+  add("null-data-whoami", 1, '{"data":null}', { args: ["auth", "whoami"] });
+  add("null-data-view", 1, '{"data":null}', { args: view });
+  add("no-data-mutation", 1, "{}", { args: mutation });
+  for (const [i, data] of ["false", "0", '""'].entries())
+    add(`falsy-data-${i}`, 1, `{"data":${data}}`);
+  for (const [i, data] of ["[]", "{}", "1", "true"].entries())
+    add(`truthy-data-${i}`, 0, `{"data":${data}}`);
+
+  for (const [i, errors] of ["null", "0", '""', "false"].entries())
+    add(`falsy-errors-${i}`, 0, `{"data":{"a":1},"errors":${errors}}`);
+  const refusals = [
+    "[]",
+    "[{}]",
+    "[null]",
+    '[{"message":null}]',
+    '[{"message":""}]',
+    '[{"extensions":{"type":"t"}}]',
+    `[{"message":"m${seed}","extensions":null}]`,
+    `[{"message":"m${seed}","extensions":{"userPresentableMessage":null}}]`,
+  ];
+  for (const [i, errors] of refusals.entries())
+    add(`errors-${i}`, 1, `{"data":{"a":1},"errors":${errors}}`);
+  add("error-text", 1, '{"error":"boom"}', { status: 500 });
+  add("error-text-and-errors", 1, '{"error":"boom","errors":[{"message":"bad"}]}', { status: 400 });
+
+  for (const status of [200, 400, 401, 403, 429, 500, 502, 503]) {
+    add(`page-${status}`, 1, `<html>Bad ${seed}</html>`, { status, type: "text/html" });
+    add(`empty-page-${status}`, 1, "", { status, type: "text/html" });
+    add(`data-${status}`, status === 200 ? 0 : 1, done, { status });
+    add(`errors-${status}`, 1, '{"errors":[{"message":"nope"}]}', { status });
+  }
+  add("page-502-list", 1, "<html>Bad</html>", {
+    status: 502,
+    type: "text/html",
+    args: ["issue", "list", "--json"],
+  });
+  add("data-500-mutation", 1, done, { status: 500, args: mutation });
+  add("data-201", 0, done, { status: 201 });
+  add("type-charset", 0, done, { type: "application/json; charset=utf-8" });
+  add("type-graphql", 1, done, { type: "application/graphql-response+json" });
+  add("type-case", 1, done, { type: "Application/JSON" });
+  add("byte-order-mark", 0, `\ufeff${done}`);
+  add("array", 1, "[]");
+  add("string", 1, '"text"');
+
+  // Larger than 8 MB and deeper than std json's default of 10,000 levels,
+  // with a small output: the space and the extensions are not printed.
+  add("nine-megabytes", 0, `{"data":{"a":${seed}${" ".repeat(9_000_000)}}}`);
+  const viewer =
+    '{"viewer":{"id":"i","name":"N","email":"e","admin":false,"statusEmoji":null,"statusLabel":null}}';
+  add("nine-megabytes-whoami", 0, `{"data":${viewer}${" ".repeat(9_000_000)}}`, {
+    args: ["auth", "whoami", "--json"],
+  });
+  add("deep-100", 0, `{"data":${nested(100)}}`);
+  add("deep-20000", 0, `{"data":{"a":1},"extensions":${nested(20_000)}}`);
+  add("deep-variables", 0, done, { args: [...raw, "--variables", nested(20_000)] });
+  const deep = (open: string, close: string) => open.repeat(5_000) + close.repeat(5_000);
+  add("deep-query", 0, done, { args: ["api", "graphql", "--query", `{ a ${deep("{ a ", "}")} }`] });
+  add("deep-list", 0, done, {
+    args: ["api", "graphql", "--query", `{ a(x: ${deep("[", "]")}) }`],
+  });
+  return cases;
 }
 
 // Every seed reaches the auth substrings (case-sensitive, anywhere), near

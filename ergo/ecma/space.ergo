@@ -1,0 +1,18 @@
+// Package ecma is JavaScript's idea of white space, which the original used.
+import strings
+
+// IsSpace is ECMAScript trim's WhiteSpace and LineTerminator set. Unlike std
+// strings.TrimSpace it holds U+FEFF and not U+0085.
+func IsSpace(c rune) bool {
+	c == 9 || c == 10 || c == 11 || c == 12 || c == 13 || c == 32 || c == 160 || c == 5760 || (c >= 8192 && c <= 8202) || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288 || c == 65279
+}
+
+// Trim is String.prototype.trim.
+func Trim(text string) string { strings.TrimFunc(text, IsSpace) }
+
+func Blank(text string) bool { Trim(text) == "" }
+
+// TrimKeepsTheText: space around a text goes, and the text stays.
+law TrimKeepsTheText(text string) {
+	Trim("\ufeff\r\n "+"a"+text+"b"+"\u00a0\t") == "a"+text+"b"
+}

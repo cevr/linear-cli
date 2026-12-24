@@ -1,0 +1,842 @@
+{
+ "regression-L7-key-env-newline": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-newline": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "ff941fc81e85ae0b053c88e9e84b852b62e36ade4815c35a5174a9dff8f7f3fe"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-return-newline": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-return-newline": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "a1e99cd649748824f64a7035d6ea7bd9da50f4d212209054df71e119bcd97077"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-leading-space": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-leading-space": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "748843f3be82d63649392c4d9954685f743c1a239014e84686bb8a0dd01e9a04"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-trailing-space": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-trailing-space": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "accdad316bd54f4d4dc994a459471a7c86a927af1e49f590563b4ac4a3197a02"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-tabs": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-tabs": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "dbaa9854de492146dfb10eccf08165ea3f3ed919fcd901d96008fa22ef63e0a6"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-leading-newline": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-leading-newline": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "421893994dee0069c7453c6f68157eccf5c2be29a3129869fab1efc23076e2d7"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-empty": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-empty": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-spaces": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-spaces": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "6c179f21e6f62b629055d8ab40f454ed02e48b68563913473b857d3638e23b28"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-only-newline": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-only-newline": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-byte-order-mark": {
+  "out": "",
+  "err": "Linear API Error: Error: Header 'Authorization' has invalid value\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-byte-order-mark": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "9ca4abbc162e3745fd9ef4dd0e3ce7602ba84298f5e70c67c0cbdebed3fe32a6"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-no-break-space": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-no-break-space": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "25cba02ebc91f331f8a06ad05a65f9b3a3d41abb33818838a259916606b801b2"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-next-line": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-next-line": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "3a66ba5a768409773b0b40f14bf62d84b03f2eb9d1c6cf799e7e96042663eae2"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-inner-newline": {
+  "out": "",
+  "err": "Linear API Error: Error: Header 'Authorization' has invalid value\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-inner-newline": {
+  "out": "",
+  "err": "Linear API Error: Error: Header 'Authorization' has invalid value\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "79f881974b61da5e9b16d7b62250726b14b0c100379a2130cfc68a12d1c8e711"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-env-wide": {
+  "out": "",
+  "err": "Linear API Error: Error: Header 'Authorization' has invalid value\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-file-wide": {
+  "out": "",
+  "err": "Linear API Error: Error: Header 'Authorization' has invalid value\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "a6d76cd610f8b8204dc7e4bb03d13026d32fb1fe1256252d9d54181f464b35cf"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-comment-newline": {
+  "out": "{\"id\":\"00000000-0000-4000-8000-000000000199\",\"url\":\"https://linear.app/comment/created\"}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": [
+   {
+    "operation": "comment.create",
+    "input": {
+     "body": "Ready",
+     "issueId": "ENG-123"
+    }
+   }
+  ]
+ },
+ "regression-L7-key-download-newline": {
+  "out": "[{\"url\":\"https://uploads.linear.app/a.txt\",\"path\":\"a.txt\",\"bytes\":15,\"contentType\":\"text/plain\"}]\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": "a.txt",
+    "mode": "644",
+    "sha256": "391ddd428125157f12e40aef64fb2f4952fac82326743e5834e5b32509c06b93"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-L7-key-download-spaces": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-key-download-wide": {
+  "out": "",
+  "err": "Linear API Error: Download failed: HttpClientError: Transport error (GET https://uploads.linear.app/a.txt)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-null-data": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-null-data-mutation": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-null-data-whoami": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-null-data-view": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-no-data-mutation": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-falsy-data-0": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-falsy-data-1": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-falsy-data-2": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-truthy-data-0": {
+  "out": "[]\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-truthy-data-1": {
+  "out": "{}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-truthy-data-2": {
+  "out": "1\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-truthy-data-3": {
+  "out": "true\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-falsy-errors-0": {
+  "out": "{\"a\":1}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-falsy-errors-1": {
+  "out": "{\"a\":1}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-falsy-errors-2": {
+  "out": "{\"a\":1}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-falsy-errors-3": {
+  "out": "{\"a\":1}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-0": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-1": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - Unknown error from LinearClient\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-2": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - Unknown error from LinearClient\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-3": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - Unknown error from LinearClient\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-4": {
+  "out": "",
+  "err": "Linear API Error: Error\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-5": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - t\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-6": {
+  "out": "",
+  "err": "Linear API Error: Error: M42 - m42\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-7": {
+  "out": "",
+  "err": "Linear API Error: Error: M42 - m42\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-error-text": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 500) - boom\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-error-text-and-errors": {
+  "out": "",
+  "err": "Linear API Error: Error: Bad - boom - bad\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-200": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - <html>Bad 42</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-200": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - \n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-200": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-200": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-400": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 400) - <html>Bad 42</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-400": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 400) - \n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-400": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 400)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-400": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-401": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-401": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-401": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-401": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-403": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 403) - <html>Bad 42</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-403": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 403) - \n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-403": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 403)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-403": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-429": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 429) - <html>Bad 42</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-429": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 429) - \n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-429": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 429)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-429": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-500": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 500) - <html>Bad 42</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-500": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 500) - \n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-500": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 500)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-500": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-502": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 502) - <html>Bad 42</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-502": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 502) - \n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-502": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 502)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-502": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-503": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 503) - <html>Bad 42</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-empty-page-503": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 503) - \n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-503": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 503)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-errors-503": {
+  "out": "",
+  "err": "Linear API Error: Error: Nope - nope\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-page-502-list": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 502) - <html>Bad</html>\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-500-mutation": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 500)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-data-201": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-type-charset": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-type-graphql": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - {\"data\":{\"a\":42}}\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-type-case": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - {\"data\":{\"a\":42}}\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-byte-order-mark": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-array": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200)\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-string": {
+  "out": "",
+  "err": "Linear API Error: Error: GraphQL Error (Code: 200) - text\n",
+  "status": 1,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-nine-megabytes": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-nine-megabytes-whoami": {
+  "out": "{\"id\":\"i\",\"name\":\"N\",\"email\":\"e\",\"admin\":false}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-deep-100": {
+  "out": "{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":42}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-deep-20000": {
+  "out": "{\"a\":1}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-deep-variables": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-deep-query": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ },
+ "regression-L7-answer-deep-list": {
+  "out": "{\"a\":42}\n",
+  "err": "",
+  "status": 0,
+  "files": [],
+  "mutations": []
+ }
+}

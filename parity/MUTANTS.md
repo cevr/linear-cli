@@ -206,6 +206,17 @@ process decoding and SDK behavior, not a private implementation function.
 Earlier laws and regressions did not reach HTTP-200 auth substrings, SDK brace
 text or non-UTF-8 execve argv. No production-only test seam is added.
 
+# L7 guards
+
+- `key-line-end-sent`: the header holds the key as the environment gave it.
+- `null-data-is-done`: data that is null counts as an answer, so a mutation Linear
+  did not do exits 0.
+- `http-500-is-done`: data counts whatever the HTTP status is.
+- `answer-depth-cut`, `answer-size-cut`: std json's default depth, and the 8 MB limit
+  that the port had.
+
+No earlier fixture gave a key with other ends, or an answer outside the schema.
+
 # DIST2 launcher (declared before the guards)
 
 Public seam: the package launcher's chosen file, argv, status and refusal line,

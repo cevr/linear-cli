@@ -158,7 +158,8 @@ func name(p Parser) Parser fails InvalidDocument {
 	if peek(p).Kind != "name" { return InvalidDocument{Message: "expected a name"} }
 	bump(p)
 }
-func bounded(depth int) fails InvalidDocument { if depth > 128 { return InvalidDocument{Message: "document nesting exceeds 128"} } }
+// bounded stops where the original's own stack did: between 8,000 and 12,000.
+func bounded(depth int) fails InvalidDocument { if depth > 12000 { return InvalidDocument{Message: "document nesting exceeds 12000"} } }
 
 func value(p Parser, constant bool, depth int) Parser fails InvalidDocument {
 	try bounded(depth)

@@ -128,7 +128,7 @@ func signedIn(keys []term.Key, opener exec.Script, disk fstest.Memory) Outcome {
 	let reply = "{\"data\":{\"viewer\":{\"id\":\"user-1\",\"name\":\"Ada\",\"email\":\"ada@example.com\",\"admin\":false,\"statusEmoji\":null,\"statusLabel\":null}}}"
 	let net = http.InMemory(func(r http.Request) http.Response needs http.Streaming {
 		for f in r.Header {
-			if f.Name == "Authorization" && f.Value == "lin_good" { return http.Response{Status: 200, Header: []http.Field{}, Body: reply} }
+			if f.Name == "Authorization" && f.Value == "lin_good" { return http.Response{Status: 200, Header: []http.Field{http.Field{Name: "Content-Type", Value: "application/json"}}, Body: reply} }
 		}
 		http.Response{Status: 401, Header: []http.Field{}, Body: "{}"}
 	})

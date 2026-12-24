@@ -1,0 +1,15 @@
+// Package transport says why an HTTP exchange gave no response.
+import http
+
+func Reason(cause http.Cause) string {
+	match cause {
+	case http.Refused as c:
+		c.Reason
+	case http.Transport as c:
+		c.Reason
+	case http.Malformed as c:
+		c.Reason
+	case http.TooLarge as c:
+		"the response is over \(c.Limit) bytes"
+	}
+}

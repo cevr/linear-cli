@@ -17,6 +17,7 @@ const suites = [
   "--regressions=L0 --seed=42",
   "--regressions=L3 --seed=42",
   "--regressions=L4 --seed=42",
+  "--regressions=L7 --seed=42",
   "--regressions=LUTF8 --seed=42",
   "--usage",
 ];

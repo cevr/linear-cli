@@ -31,7 +31,7 @@ type CommentNode { Id string, Body string, CreatedAt string, Url string, User js
 type RelationNode { Id string, Type string, Related json.Nullable[linear.Reference] }
 
 func decodeValue[T wire](value json.Value) T fails linear.ApiError needs wired[T] {
-	json.Decode(json.Codec[T]{MaxBytes: 8000000, MaxDepth: 64}, json.Encode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, value)) catch {
+	json.Decode(json.Codec[T]{MaxBytes: 0, MaxDepth: 0}, json.Encode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, value)) catch {
 	case _:
 		return linear.ApiError{Message: "unexpected issue response"}
 	}

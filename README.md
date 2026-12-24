@@ -142,7 +142,7 @@ bun install                                       # the harness and release tool
 bun run build                                     # bin/linear-ergo and bin/linear-ergo-parity
 bun parity/run.ts --phase=6                       # fixed cases (parity/cases)
 bun parity/run.ts --phase=6 --property=1000       # the generated read property
-for r in L0 L3 L4 LUTF8; do bun parity/run.ts --regressions=$r --seed=42; done
+for r in L0 L3 L4 L7 LUTF8; do bun parity/run.ts --regressions=$r --seed=42; done
 bun parity/mutants.ts                             # the mutant ledger
 bun scripts/release.ts   # the four native binaries the package ships, in npm/
 bun scripts/smoke.ts     # pack, install with bun and npm, run the installed linear

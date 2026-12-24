@@ -16,6 +16,29 @@ These are the plan's approved limits, not automatic exclusions of failing cases.
 - The native client sends smaller documents and may make fewer requests; semantic
   mutation inputs, output and token reach must still agree.
 
+GraphQL answers and the key (L7):
+
+- An answer that calls itself JSON and is not, or whose `errors` is no list, exits 1
+  in both; after `Linear API Error: ` the text is the port's
+  (`unexpected response: HTTP 502, REASON`), where the original prints its
+  runtime's `SyntaxError` or `TypeError`.
+- `api graphql` prints numbers as Linear wrote them (`1.0`, 20-digit integers) and
+  object keys in Linear's order; the original printed them as JavaScript holds
+  them (`1`, rounded, integer-like keys first). A lone surrogate prints as U+FFFD,
+  where the original prints its escape.
+- An answer or `--variables` may nest 100,000 levels and a GraphQL document 12,000.
+  The original has no set bound: its stack ran out between 40,000 and 45,000
+  (an answer), 20,000 and 40,000 (variables), 8,000 and 12,000 (a document).
+- A key with a control character inside is refused before anything is sent
+  (`request failed: invalid network header`), where the original sends a DEL and
+  reports HTTP 400 for the others. Status 1 in both.
+- A GraphQL redirect is reported, not followed.
+- The proxy variables `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` work as in the
+  original. `ALL_PROXY` does not: Go's client does not read it.
+- The original's runtime also loads `.env` files from the working directory, so a
+  `LINEAR_API_KEY` there counts. No code of the original asks for that, and the
+  port does not: a folder one happens to stand in must not choose the key.
+
 Downloads (L4):
 
 - Upload URLs are parsed as WHATWG parses a special HTTPS URL, as the
@@ -55,7 +78,9 @@ Prompts and auth (L5):
 - A prompt needs a terminal on standard input. With none, the port fails with
   `Invalid input: prompts need a terminal on standard input` and status 1. The
   original reads keys from the pipe and, at its end, exits 130 with no error line
-  (cases `view-interactive-no-terminal`, `create-interactive-no-terminal`).
+  (`issue view`, `issue start` and `issue create` with `--interactive`, and `auth`; cases
+  `view-interactive-no-terminal`, `start-interactive-no-terminal`,
+  `create-interactive-no-terminal`).
   **Owner-approved exception to q95: q99** (2026-11-10, pilot decisions.md).
   Round 2 proceeds on the orchestrator's instruction to retain this exception;
   this is not byte/status equality with TS.

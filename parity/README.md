@@ -80,6 +80,7 @@ JSON normalization is enabled.
 bun parity/run.ts --regressions=L0 --seed=42
 bun parity/run.ts --regressions=L3 --seed=42
 bun parity/run.ts --regressions=L4 --seed=42
+bun parity/run.ts --regressions=L7 --seed=42
 bun parity/run.ts --regressions=LUTF8 --seed=42
 ```
 
@@ -99,7 +100,13 @@ parser (Bun's `URL.parse`) decides each status, and the recorded bytes, files
 and status are compared; q101 refusals are compared with the exact refusal
 line. `bun parity/upload-host.ts --check` proves the generated host table
 still matches that parser. The foreign-origin law and every storage request's
-credential check stay enabled.
+credential check stay enabled. L7 gives the key odd ends and insides (line ends,
+spaces, a byte order mark), from the environment and from the token file, and
+answers the fake's schema never gives: refused, empty, not JSON, 9 MB, and 20,000
+levels deep.
+
+`--live --record` with one of these suites, or with one fixed `--case`, writes the
+original's run as its record.
 
 The fixed corpus has one explicit q99 allowlist (`owner-exceptions.ts`):
 no-terminal prompt commands keep the native message and status 1 instead of

@@ -14,6 +14,7 @@ import { readFile } from "node:fs/promises";
 import type { World } from "./world";
 
 const schema = buildSchema(await readFile(new URL("./schema.graphql", import.meta.url), "utf8"));
+export type Answer = { status: number; type: string; body: string };
 export type Failure = "none" | "401" | "500" | "graphql";
 
 export type EntityType =
@@ -70,6 +71,7 @@ export function fakeLinear(
   failure: Failure = "none",
   requestDelayMs = 0,
   apiError?: { message: string; extensions?: { userPresentableMessage: string } },
+  answer?: Answer,
 ) {
   const mutations: unknown[] = [];
   const requests: { operation: string; authenticated: boolean }[] = [];
@@ -272,6 +274,11 @@ export function fakeLinear(
       });
       if (!requests.at(-1)!.authenticated)
         return Response.json({ errors: [{ message: "Authentication required" }] }, { status: 401 });
+      if (answer)
+        return new Response(answer.body, {
+          status: answer.status,
+          headers: { "content-type": answer.type },
+        });
       if (apiError) return Response.json({ data: null, errors: [apiError] });
       const result = await graphql({
         schema,

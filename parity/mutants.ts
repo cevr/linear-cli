@@ -96,11 +96,58 @@ type Mutant = {
   version?: boolean;
 };
 const mutants: Mutant[] = [
+  ...(
+    [
+      [
+        "key-line-end-sent",
+        "credential/token.ergo",
+        'strings.TrimLeft(strings.TrimRight(t.value, " \\t\\r\\n"), " \\t\\r\\n")',
+        "t.value",
+        "key-env-newline",
+      ],
+      [
+        "null-data-is-done",
+        "graphqlhttp/answer.ergo",
+        "&& truthy(data) {",
+        "{",
+        "answer-null-data-mutation",
+      ],
+      [
+        "http-500-is-done",
+        "graphqlhttp/answer.ergo",
+        "response.Status >= 200 && response.Status < 300 &&",
+        "",
+        "answer-data-500-mutation",
+      ],
+      [
+        "answer-depth-cut",
+        "graphqlhttp/answer.ergo",
+        "let maxNesting = 100000",
+        "let maxNesting = 10000",
+        "answer-deep-20000",
+      ],
+      [
+        "answer-size-cut",
+        "cmd/linear-parity/main.ergo",
+        "MaxBodyBytes: 2147483647",
+        "MaxBodyBytes: 8000000",
+        "answer-nine-megabytes",
+      ],
+    ] as const
+  ).map(([name, file, from, to, caught]) => ({
+    name,
+    file,
+    from,
+    to,
+    pkg: "",
+    guard: `regression-L7-${caught}: parity mismatch`,
+    args: ["--regressions=L7", "--seed=42", `--case=regression-L7-${caught}`],
+  })),
   {
     name: "error-empty-readable-dropped",
-    file: "graphqlhttp/client.ergo",
-    from: "if readable != raw { parts = parts.Append(readable) }",
-    to: 'if readable != "" && readable != raw { parts = parts.Append(readable) }',
+    file: "graphqlhttp/answer.ergo",
+    from: "if !slices.Contains(parts, readable) {",
+    to: 'if readable != "" && !slices.Contains(parts, readable) {',
     pkg: "",
     guard: "regression-L0-error-18: parity mismatch",
     args: ["--regressions=L0", "--seed=42"],
@@ -125,7 +172,7 @@ const mutants: Mutant[] = [
     ] as const
   ).map(([name, from, to]) => ({
     name,
-    file: "graphqlhttp/client.ergo",
+    file: "graphqlhttp/answer.ergo",
     from,
     to,
     pkg: "",
@@ -156,7 +203,7 @@ const mutants: Mutant[] = [
   },
   {
     name: "text-overtrims-next-line",
-    file: "linear/write.ergo",
+    file: "ecma/space.ergo",
     from: "c == 160 || c == 5760",
     to: "c == 133 || c == 160 || c == 5760",
     pkg: "",

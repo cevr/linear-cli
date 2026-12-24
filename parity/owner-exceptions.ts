@@ -1,7 +1,11 @@
 // q99 (2026-11-10), an explicit exception to q95, not strict parity.
 // This is the complete allowlist for no-terminal and TOML suffix differences.
 type Result = { out: string; err: string; status: number; files: unknown[]; mutations: unknown[] };
-const noTerminal = new Set(["view-interactive-no-terminal", "create-interactive-no-terminal"]);
+const noTerminal = new Set([
+  "view-interactive-no-terminal",
+  "start-interactive-no-terminal",
+  "create-interactive-no-terminal",
+]);
 const configPrefix: Record<string, string> = {
   "config-malformed": "Config Error: Failed to parse $CASE/.linear.toml: ",
   "config-invalid-type": "Config Error: Invalid Linear config in $CASE/.linear.toml: ",

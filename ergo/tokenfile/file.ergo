@@ -3,7 +3,7 @@
 import filepath
 import fs
 import linearport/credential
-import strings
+import linearport/ecma
 
 type File { files fs.Files, writes fs.Writes, home string, env Option[string] } implements credential.Credentials
 
@@ -23,7 +23,7 @@ func Load(f File) credential.Token fails credential.NoToken | credential.ConfigE
 	case fs.Failed as e:
 		return credential.ConfigError{Message: "Failed to read token file: " + e.Reason}
 	}
-	if strings.TrimSpace(text) != "" { return try credential.FromSecret(text) }
+	if !ecma.Blank(text) { return try credential.FromSecret(text) }
 	match f.env {
 	case Some[string] as e:
 		try credential.Given(e.Value)

@@ -1,0 +1,145 @@
+import http
+import json
+import linearport/linear
+import slices
+import strings
+import utf8
+
+// maxNesting is past what the original's own stack printed (it failed between
+// 40,000 and 45,000 levels) and far inside ours.
+let maxNesting = 100000
+
+// member is an object's member name; the last one counts, as in JSON.parse.
+func member(v Option[json.Value], name string) Option[json.Value] {
+	let mut found Option[json.Value] = None
+	match v {
+	case Some[json.Value] as s:
+		match s.Value {
+		case json.Object as o:
+			for m in o.Members { if m.Key == name { found = Some[json.Value]{Value: m.Value} } }
+		case _:
+		}
+	case None:
+	}
+	found
+}
+
+func text(v Option[json.Value]) Option[string] {
+	match v {
+	case Some[json.Value] as s:
+		match s.Value {
+		case json.Str as said:
+			Some[string]{Value: said.Value}
+		case _:
+			None
+		}
+	case None:
+		None
+	}
+}
+
+// truthy is JavaScript's: the original takes an answer's data and errors so.
+func truthy(v Option[json.Value]) bool {
+	match v {
+	case None:
+		false
+	case Some[json.Value] as s:
+		match s.Value {
+		case json.Null:
+			false
+		case json.Boolean as b:
+			b.Value
+		case json.Str as said:
+			said.Value != ""
+		case json.Num:
+			strings.TrimLeft(strings.SplitN(strings.ToLower(json.Encode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, s.Value)), "e", 2)[0], "-0.") != ""
+		case json.Array, json.Object:
+			true
+		}
+	}
+}
+
+// failure is the original SDK's LinearError text for a refused answer: the raw
+// message (capitalized, cut at its first ": {"), a body that is not JSON, and
+// the first error's most readable message, each once, joined by " - ". With no
+// error message the raw one names the HTTP status.
+func failure(status int, answer Option[json.Value]) string {
+	let first Option[Option[json.Value]] = match member(answer, "errors") {
+	case Some[json.Value] as s:
+		match s.Value {
+		case json.Array as errors:
+			if len(errors.Items) == 0 { None } else { Some[Option[json.Value]]{Value: Some[json.Value]{Value: errors.Items[0]}} }
+		case _:
+			None
+		}
+	case None:
+		None
+	}
+	let cause Option[json.Value] = match first {
+	case Some[Option[json.Value]] as e:
+		e.Value
+	case None:
+		None
+	}
+	let message = text(member(cause, "message"))
+	let mut raw = message.GetOr("GraphQL Error (Code: \(status))")
+	let cut = strings.Index(raw, ": {")
+	if cut >= 0 { raw = raw[:cut] }
+	let mut parts = []string{}
+	if raw != "" {
+		let head = utf8.DecodeRuneInString(raw)
+		raw = strings.ToUpper(raw[:head.Size]) + raw[head.Size:]
+		parts = parts.Append(raw)
+	}
+	match text(member(answer, "error")) {
+	case Some[string] as said:
+		if !slices.Contains(parts, said.Value) { parts = parts.Append(said.Value) }
+	case None:
+	}
+	match first {
+	case Some[Option[json.Value]]:
+		let extensions = member(cause, "extensions")
+		let readable = text(member(extensions, "userPresentableMessage")).GetOr(message.GetOr(text(member(extensions, "type")).GetOr("Unknown error from LinearClient")))
+		if !slices.Contains(parts, readable) { parts = parts.Append(readable) }
+	case None:
+	}
+	let said = strings.Join(parts, " - ")
+	if said == "" { "Error" } else { "Error: " + said }
+}
+
+// dataOf is the data of an answer the original takes as one: HTTP 2xx, JSON by
+// its Content-Type, no errors, and data that is there. Any other answer is a
+// failure, so a mutation Linear did not do is never told as done.
+func dataOf(response http.Response) json.Value fails linear.ApiError | linear.AuthError {
+	let body = strings.TrimPrefix(response.Body, "\ufeff")
+	let kind = http.Header(response.Header, "Content-Type").GetOr("")
+	let read = if strings.HasPrefix(kind, "application/json") {
+		json.Decode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: maxNesting}, body) catch {
+		case json.Malformed as e:
+			return linear.ApiError{Message: "unexpected response: HTTP \(response.Status), " + e.Reason}
+		case _:
+			return linear.ApiError{Message: "unexpected response: HTTP \(response.Status)"}
+		}
+	} else {
+		json.Str{Value: body}
+	}
+	let answer = Some[json.Value]{Value: match read {
+	case json.Str:
+		json.Object{Members: []json.Member{json.Member{Key: "error", Value: read}}}
+	case _:
+		read
+	}}
+	let data = member(answer, "data")
+	match data {
+	case Some[json.Value] as d:
+		if response.Status >= 200 && response.Status < 300 && !truthy(member(answer, "errors")) && truthy(data) { return d.Value }
+	case None:
+	}
+	let message = failure(response.Status, answer)
+	// The original classifies the SDK's rendered text, not the HTTP status.
+	// Linear can send GraphQL errors with HTTP 200.
+	if strings.Contains(message, "Authentication") || strings.Contains(message, "401") {
+		return linear.AuthError{Message: "Invalid API token"}
+	}
+	linear.ApiError{Message: message}
+}

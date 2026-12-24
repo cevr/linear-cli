@@ -87,7 +87,7 @@ func apiGraphQL(v commandline.Values) fails os.Exit | linear.InvalidInput | line
 		return linear.InvalidInput{Message: "Invalid GraphQL document: " + e.Message}
 	}
 	if graphql.IsMutation(document) && !commandline.Enabled(v, allowMutationFlag) { return linear.InvalidInput{Message: "Raw GraphQL mutations require explicit authorization with --allow-mutation. Preview and inspect the document before retrying."} }
-	let variables = json.Decode(json.Codec[json.Value]{MaxBytes: 4000000, MaxDepth: 128}, variablesText) catch {
+	let variables = json.Decode(json.Codec[json.Value]{MaxBytes: 4000000, MaxDepth: 100000}, variablesText) catch {
 	case _:
 		return linear.InvalidInput{Message: "--variables must be a JSON object: SchemaError(Expected a valid JSON string)"}
 	}

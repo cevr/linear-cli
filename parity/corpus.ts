@@ -1,4 +1,4 @@
-import type { Failure } from "./fake-linear";
+import type { Answer, Failure } from "./fake-linear";
 export interface Case {
   name: string;
   phase: number;
@@ -21,6 +21,11 @@ export interface Case {
   scenario?: "empty" | "one-team" | "unsafe-names" | "duplicate-names";
   tokenFile?: boolean;
   badEnvToken?: boolean;
+  // Other text of the key in the environment, and of the token file.
+  envToken?: string;
+  tokenText?: string;
+  // The answer to every GraphQL request, in place of the schema's.
+  answer?: Answer;
   expectedStatus?: number;
 }
 const c = (name: string, phase: number, args: string[], extra: Partial<Case> = {}): Case => ({
@@ -279,6 +284,7 @@ export const cases: Case[] = [
   ]),
   // A prompt with no terminal on standard input (the runner's stdin is a pipe).
   c("view-interactive-no-terminal", 5, ["issue", "view", "--interactive", "--json"]),
+  c("start-interactive-no-terminal", 5, ["issue", "start", "--interactive", "--json"]),
   c("create-interactive-no-terminal", 5, ["issue", "create", "--interactive", "--dry-run"]),
   c("config-global", 6, ["issue", "create", "--title", "Route", "--dry-run"], {
     files: { ".config/linear/config.toml": 'team_id = "ENG"\n' },

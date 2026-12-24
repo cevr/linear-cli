@@ -1,5 +1,6 @@
 import json
 import linearport/credential
+import linearport/ecma
 import machines
 import strings
 
@@ -70,18 +71,9 @@ func TextUnits(s string) int {
 }
 func ValidateText(name string, value string, maximum int, allowEmpty bool) string fails InvalidInput {
 	if HasControl(value) { return InvalidInput{Message: name + " cannot contain control characters"} }
-	if !allowEmpty && blank(value) { return InvalidInput{Message: name + " cannot be empty"} }
+	if !allowEmpty && ecma.Blank(value) { return InvalidInput{Message: name + " cannot be empty"} }
 	if TextUnits(value) > maximum { return InvalidInput{Message: name + " cannot exceed \(maximum) characters"} }
 	value
-}
-
-func blank(value string) bool {
-	// ECMAScript trim's WhiteSpace and LineTerminator set. Go TrimSpace also
-	// removes U+0085, which is valid nonblank input in the original CLI.
-	for c in value {
-		if !(c == 9 || c == 10 || c == 11 || c == 12 || c == 13 || c == 32 || c == 160 || c == 5760 || (c >= 8192 && c <= 8202) || c == 8232 || c == 8233 || c == 8239 || c == 8287 || c == 12288 || c == 65279) { return false }
-	}
-	true
 }
 
 type CreateState = NeedTeam{} | NeedTitle{TeamId string} | NeedDescription{TeamId string, Title string} | Ready{TeamId string, Title string, Description string}
@@ -135,5 +127,5 @@ law CreateReadyTitle(title string) {
 	case InvalidInput:
 		return true
 	}
-	!blank(ready.Title) && TextUnits(ready.Title) <= 255 && !HasControl(ready.Title)
+	!ecma.Blank(ready.Title) && TextUnits(ready.Title) <= 255 && !HasControl(ready.Title)
 }

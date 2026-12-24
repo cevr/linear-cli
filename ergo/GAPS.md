@@ -5,11 +5,13 @@ What the Ergo compiler could not do for this program, or said wrongly, at the pi
 
 | Where                                                     | Gap                                                                                                                                             |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cmd/linear/main.ergo:47`                                 | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                        |
+| `cmd/linear/main.ergo:48`                                 | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                        |
 | `cli/issue.ergo:93`                                       | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                                               |
 | `graphqlhttp/issue.ergo:62`                               | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value`                          |
-| `graphqlhttp/client.ergo:57`, `uploadhttp/upload.ergo:38` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                              |
-| `uploadhttp/upload.ergo:43`                               | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform |
+| `graphqlhttp/client.ergo:28`, `uploadhttp/upload.ergo:30` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                              |
+| `uploadhttp/upload.ergo:35`                               | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform |
+| `graphqlhttp/answer.ergo:86`                              | 6. The native compiler cannot infer `option.GetOr` over a prelude `Option`; the port uses the method                                            |
+| `cmd/linear/main.ergo:30`                                 | 7. The native `http` client ignores `HTTP_PROXY` and `HTTPS_PROXY`, which the original and the Go route follow                                  |
 
 ## 1. Native darwin link: `_setrlimit`
 
@@ -170,5 +172,56 @@ func main() needs os.Ambient {
 		return
 	}
 	out.Println("\(said.Status)")
+}
+```
+
+## 6. Native: `option.GetOr` does not infer its type from an `Option[string]`
+
+The Go route builds and runs it. The native compiler refuses the function form and builds the method
+form (`named().GetOr("none")`), so the port uses the method.
+
+```
+native: main.ergo:7:36: S108: the argument has type Option[string], which does not match Option[T] (D6; type inference)
+go:     x
+```
+
+```ergo
+import io
+import option
+
+func named() Option[string] { Some[string]{Value: "x"} }
+
+func main() needs Ambient {
+	io.NewHost().Println(option.GetOr(named(), "none"))
+}
+```
+
+## 7. Native: `NewClient` ignores `HTTP_PROXY` and `HTTPS_PROXY`
+
+The Go route and the original send through the proxy the environment names. The native client does
+not, so behind a proxy a native linear would reach nothing. Run with `HTTP_PROXY` naming a proxy
+that answers `from the proxy`:
+
+```
+native: no response
+go:     from the proxy
+```
+
+```ergo
+import http
+import io
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let net = http.NewClient("http://example.invalid", http.Limits{MaxBodyBytes: 100, MaxHeaderBytes: 1000, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, []http.Credential{}) catch {
+	case _:
+		return
+	}
+	let said = net.Send(http.Request{Method: "GET", Path: "/", RawPath: "", Query: []http.Field{}, Header: []http.Field{}, Body: http.Buffered{Text: ""}}) catch {
+	case http.RequestFailed:
+		out.Println("no response")
+		return
+	}
+	out.Println(said.Body)
 }
 ```
