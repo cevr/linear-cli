@@ -78,7 +78,7 @@ export function regressionCases(phase: string, seed: number): Case[] {
     files?: Record<string, string>,
   ): Case => ({
     name: `regression-${phase}-${name}`,
-    phase: { L0: 0, L3: 3, L4: 4, L7: 6, LUTF8: 4 }[phase] ?? 3,
+    phase: { L0: 0, L3: 3, L4: 4, L7: 6, LUTF8: 4, ENV: 6 }[phase] ?? 3,
     args,
     seed,
     expectedStatus: status,
@@ -188,8 +188,91 @@ export function regressionCases(phase: string, seed: number): Case[] {
       ...make(`upload-${i}`, ["file", "download", u.url, "--json"], u.status),
       declared: u.declared ? "q101" : undefined,
     }));
+  if (phase === "ENV") return envFileCases(seed);
   if (phase === "L7") return [...keyCases(seed), ...answerCases(seed)];
   throw new Error(`Unknown regression phase ${phase}`);
+}
+
+// The .env files of the working directory: which file wins, what beats them, and how a
+// line is read. A case passes with the fake's key and is refused with any other.
+function envFileCases(seed: number): Case[] {
+  const key = "pilot-test-token";
+  const good = `LINEAR_API_KEY=${key}\n`;
+  const bad = "LINEAR_API_KEY=wrong\n";
+  type Extra = Partial<Pick<Case, "vars" | "envToken" | "tokenText" | "modes">>;
+  const one = (
+    name: string,
+    text: string,
+    status = 0,
+  ): [string, Record<string, string>, number, Extra?] => [name, { ".env": text }, status];
+  const rows: [string, Record<string, string>, number, Extra?][] = [
+    one("plain", good),
+    ["local-beats-env", { ".env": bad, ".env.local": good }, 0],
+    ["development-beats-env", { ".env": bad, ".env.development": good }, 0],
+    ["local-beats-development", { ".env.development": bad, ".env.local": good }, 0],
+    ["development-local-first", { ".env.local": bad, ".env.development.local": good }, 0],
+    [
+      "production",
+      { ".env": bad, ".env.development": bad, ".env.production": good },
+      0,
+      { vars: { NODE_ENV: "production" } },
+    ],
+    ["test-skips-local", { ".env": good, ".env.local": bad }, 0, { vars: { NODE_ENV: "test" } }],
+    [
+      "bun-env-first",
+      { ".env": bad, ".env.test": good, ".env.production": bad },
+      0,
+      { vars: { NODE_ENV: "production", BUN_ENV: "test" } },
+    ],
+    [
+      "other-mode",
+      { ".env": bad, ".env.staging": bad, ".env.development": good },
+      0,
+      { vars: { NODE_ENV: "staging" } },
+    ],
+    ["environment-first", { ".env": bad }, 0, { envToken: key }],
+    ["empty-environment-first", { ".env": good }, 1, { envToken: "" }],
+    ["token-file-first", { ".env": bad }, 0, { tokenText: `${key}\n` }],
+    ["blank-token-file", { ".env": good }, 0, { tokenText: "\n" }],
+    ["denied", { ".env": good, ".env.local": bad }, 0, { modes: { ".env.local": 0 } }],
+    ["folder", { ".env": good, ".env.local/x": "" }, 0],
+    one("no-key", `OTHER=${seed}\n`, 1),
+    one("export", `export LINEAR_API_KEY=${key}\n`),
+    one("spaces", `  LINEAR_API_KEY  =  ${key}  \n`),
+    one("colon", `LINEAR_API_KEY: ${key}\n`),
+    one("colon-no-space", `LINEAR_API_KEY:${key}\n`, 1),
+    one("comment-line", `# LINEAR_API_KEY=wrong\n${good}`),
+    one("comment-after", `LINEAR_API_KEY=${key} # mine\n`),
+    one("comment-after-quotes", `LINEAR_API_KEY="${key}" # mine\n`),
+    one("hash-in-quotes", `LINEAR_API_KEY="${key}#"\n`, 1),
+    one("double-quotes", `LINEAR_API_KEY="${key}"\n`),
+    one("single-quotes", `LINEAR_API_KEY='${key}'\n`),
+    one("backticks", `LINEAR_API_KEY=\`${key}\`\n`),
+    one("unclosed-quote", `LINEAR_API_KEY="${key}\n`, 1),
+    one("escaped-newline", `LINEAR_API_KEY="${key}\\n"\n`),
+    one("escaped-newline-single", `LINEAR_API_KEY='${key}\\n'\n`, 1),
+    one("many-lines", `OTHER="a\nLINEAR_API_KEY=wrong\n"\n${good}`),
+    one("last-wins", `${bad}${good}`),
+    one("line-ends", `OTHER=1\r\nLINEAR_API_KEY=${key}\r\n`),
+    one("mark", `\ufeff${good}`),
+    one("bad-line", `what is this\n${good}`),
+    one("empty", "LINEAR_API_KEY=\n", 1),
+    one("expands", `PART=pilot\nLINEAR_API_KEY=$PART-test-token\n`),
+    one("expands-braces", `PART=test\nLINEAR_API_KEY="pilot-\${PART}-\${NONE:-token}"\n`),
+    one("expands-in-single", `PART=test\nLINEAR_API_KEY='pilot-$PART-token'\n`),
+    one("escaped-dollar", `PART=test\nLINEAR_API_KEY=pilot-\\$PART-token\n`, 1),
+    one("expands-later-name", `LINEAR_API_KEY=pilot-$PART-token\nPART=test\n`),
+  ];
+  return rows.map(([name, files, expectedStatus, extra]): Case => ({
+    name: `regression-ENV-${name}`,
+    phase: 6,
+    args: ["auth", "whoami"],
+    seed,
+    files,
+    expectedStatus,
+    noToken: extra?.envToken === undefined,
+    ...extra,
+  }));
 }
 
 // Text around and inside an API key, from the environment and from the token

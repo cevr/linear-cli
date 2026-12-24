@@ -19,6 +19,7 @@ const suites = [
   "--regressions=L4 --seed=42",
   "--regressions=L7 --seed=42",
   "--regressions=LUTF8 --seed=42",
+  "--regressions=ENV --seed=42",
   "--usage",
 ];
 const file = join(scratch, "agree.json");

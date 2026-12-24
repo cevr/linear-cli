@@ -1,0 +1,610 @@
+{
+ "regression-ENV-plain": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-local-beats-env": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.local",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-development-beats-env": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.development",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-local-beats-development": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env.development",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.local",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-development-local-first": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env.development.local",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   },
+   {
+    "path": ".env.local",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-production": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.development",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.production",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-test-skips-local": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   },
+   {
+    "path": ".env.local",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-bun-env-first": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.production",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.test",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-other-mode": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   },
+   {
+    "path": ".env.development",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   },
+   {
+    "path": ".env.staging",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-environment-first": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-empty-environment-first": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-token-file-first": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "ff941fc81e85ae0b053c88e9e84b852b62e36ade4815c35a5174a9dff8f7f3fe"
+   },
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-blank-token-file": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".config/linear/token",
+    "mode": "600",
+    "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+   },
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-denied": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   },
+   {
+    "path": ".env.local",
+    "mode": "644",
+    "sha256": "c1d97b9af69f01a3cd9a2fafcd8771678d1422d6af8c46a4ec3cc6feb8b715f0"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-folder": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "9de0051230d4f2ac80d88bf6efa8e98d5094a8ff0482a3572241fd5fc9607aab"
+   },
+   {
+    "path": ".env.local/x",
+    "mode": "644",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-no-key": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "be725313a242e1958e8a48e5196e236778ad28d044bba386c72d3eae8af48f37"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-export": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "4ad6a4c43a73ed4c025911a35d40bb3d980ffde951721639623a4662b764f6dd"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-spaces": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "1bf6d756f6dc607939057c71ad14021ac557d4713ea50a7f2a7e47b95227a6f4"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-colon": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "abf151a6487a7adfdb0239fdb51c435353f568295afa95e2836d0947d34344df"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-colon-no-space": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "2aae084752715ab065cd0e58e0d36d8b13e7f72ffa03ec8ffd94c38f2326eedc"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-comment-line": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "15ba7637aed510ab2f84b9f790942f56c5b3b34cb4a04da4abc18b2cd59539bc"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-comment-after": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "2818bf16532e4c85e75daafad7c45a933269536464bf26435253d25befc3507b"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-comment-after-quotes": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "fdb93268701a6485a5fe3a92b6541f16c92c23cdcd66fa50d331d97061642c9b"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-hash-in-quotes": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "78ed3da39c5dba9e8852b8fecf51990bfc5f0b28f65fe3802881d7d18e83cbf6"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-double-quotes": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "a79be297a56f6d184386f7f2e0c3899bf13c17134655fb1ba1f7fced2dcaf739"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-single-quotes": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "9733edece209fb3a6110b76e1704740256a395d6156df9b6175f840b2ac9d2b8"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-backticks": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "3f024fe725376ba2b5619aef7537cbcbf62e9e21ea2adfeddeeb51f07cdf1860"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-unclosed-quote": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "c615ce3d043c2846a79fbdee56edfcf60d548973e18e4daaec2660c2bb1a77f8"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-escaped-newline": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "8606551dd44eb2060b5847e6ba1bff67e0e19cf75d399220ebfccf31a4ffc791"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-escaped-newline-single": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "a984240dcd5d87a511865acfd7f880a2c1c0edd119369f3c405a0244f8dd878f"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-many-lines": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "e1e396dece179c8e5181717a1eeb85fed28698c75e3cadac3b7af161192c51ad"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-last-wins": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "d4c4caa2ea54b4b8d646e727d4a9e4cc838f161d45aa9f7163102bfdecdb629e"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-line-ends": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "70fbb843007ab7a93fdb153ae99747fa7146251a66c02726be14cf15d5f28245"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-mark": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "3ba1ff1c09bcc84ab05eda7a44403d4f81d4d8bbd1b1e082d06d4508b982db75"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-bad-line": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "cdb9ddaf5c9da1bd8e140be2af42b1a75676ddda3e3d5f09cbaf19c18a3c3914"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-empty": {
+  "out": "",
+  "err": "Error: No token found. Run 'linear auth' to authenticate.\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "14f68366274268875107d3ff57f146ea799506cec2ddd5d9c6a606a1f2662675"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-expands": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "3a84cdcb308b29223451bc0cda42e9df681d4d66a8edb4a7d0d4b7236634bfcd"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-expands-braces": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "80bb61d3c4e4de6d970541dd243569115bf064b5a9c1e6495870af3df353b50d"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-expands-in-single": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "816ee0222dc716939b09ab3ffee038caee87a41aa49c6cf2e8e1c60ad2a2b8b5"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-escaped-dollar": {
+  "out": "",
+  "err": "Authentication Error: Invalid API token\n",
+  "status": 1,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "d718a44fcd29725ac1829a4a4c054cf35f224b11eb02306d76e2b7798fb6969c"
+   }
+  ],
+  "mutations": []
+ },
+ "regression-ENV-expands-later-name": {
+  "out": "\nLogged in as:\n  Name:  Pilot User\n  Email: pilot@example.invalid\n  Admin: No\n  Status: :satellite: Available\n",
+  "err": "",
+  "status": 0,
+  "files": [
+   {
+    "path": ".env",
+    "mode": "644",
+    "sha256": "ab322b03f0ecbc21c38498181582971efc234742b0a2d22d440d7aac999b9349"
+   }
+  ],
+  "mutations": []
+ }
+}

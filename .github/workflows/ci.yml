@@ -98,7 +98,7 @@ jobs:
       - name: Format, check and test the Ergo packages
         run: |
           for file in $(git ls-files 'ergo/*.ergo'); do "$ERGO" fmt --check "$file" > /dev/null; done
-          for pkg in ecma linear graphql memory credential tokenfile graphqlhttp files uploadhttp tomlconfig commandline cli; do
+          for pkg in ecma answer change dotenv exchange linear graphql memory credential tokenfile graphqlhttp files uploadhttp tomlconfig commandline cli; do
             "$ERGO" test "ergo/$pkg" --seed 42
           done
           "$ERGO" check ergo/cmd/linear > /dev/null
@@ -125,7 +125,10 @@ jobs:
           bun parity/run.ts --phase=6 --launcher
           bun parity/run.ts --phase=6 --launcher --seed=42
 
+      - name: Every write against every answer
+        run: bun parity/writes.ts
+
       - name: Parity properties
         run: |
           bun parity/run.ts --phase=6 --launcher --property=1000
-          for r in L0 L3 L4 L7 LUTF8; do bun parity/run.ts --regressions=$r --seed=42; done
+          for r in L0 L3 L4 L7 LUTF8 ENV; do bun parity/run.ts --regressions=$r --seed=42; done
