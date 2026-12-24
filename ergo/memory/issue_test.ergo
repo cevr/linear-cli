@@ -1,0 +1,8 @@
+import linearport/linear
+
+// HoldsOnlyWhatIsAsked is Reader.OnlyWhatIsAsked over an issue the snapshot
+// does hold: that law's drawn keys almost never name one.
+law HoldsOnlyWhatIsAsked(drawn linear.Details, options linear.DetailsOptions) {
+	let d = try Issue(NewReadSnapshot([]linear.Details{linear.Details{..drawn, Identifier: "ENG-1"}}), try linear.ParseSelector("ENG-1"), options)
+	(d.Comments == if options.Comments { drawn.Comments } else { None }) && (d.Children == if options.Children { drawn.Children } else { None }) && (d.Relations == if options.Relations { drawn.Relations } else { None })
+}
