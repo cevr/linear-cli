@@ -208,7 +208,7 @@ text or non-UTF-8 execve argv. No production-only test seam is added.
 
 # L7 guards
 
-- `key-line-end-sent`: the header holds the key as the environment gave it.
+- `key-line-end-sent`: the header keeps the line end the environment gave.
 - `null-data-is-done`: data that is null counts as an answer, so a mutation Linear
   did not do exits 0.
 - `http-500-is-done`: data counts whatever the HTTP status is.

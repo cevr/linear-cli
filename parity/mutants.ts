@@ -102,7 +102,7 @@ const mutants: Mutant[] = [
         "key-line-end-sent",
         "credential/token.ergo",
         'strings.TrimLeft(strings.TrimRight(t.value, " \\t\\r\\n"), " \\t\\r\\n")',
-        "t.value",
+        'strings.TrimLeft(t.value, " ")',
         "key-env-newline",
       ],
       [
