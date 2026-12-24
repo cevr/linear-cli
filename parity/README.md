@@ -47,6 +47,7 @@ boundaries. The fake's public schema validates incoming GraphQL documents.
 bun parity/run.ts --live                        # any suite, against the running original
 bun parity/run.ts --live --regressions=L3 --seed=42
 bun parity/run.ts --live --usage                # help, hints, refusals and every flag form
+bun parity/agree.ts                             # all suites live: N of M equal, and the rest named
 ```
 
 `--live` runs the TypeScript CLI beside the port on every case and compares the

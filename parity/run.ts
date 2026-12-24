@@ -122,6 +122,24 @@ function declaredDetail(expected: Result, actual: Result): boolean {
   );
 }
 
+// whyDifferent names why the two raw runs of a case differ; undefined when they
+// are equal. It only names: the checks below decide whether a difference is allowed.
+function whyDifferent(c: Case, theirs: Result, port: Result): string | undefined {
+  const same = (a: Result, b: Result) => JSON.stringify(a) === JSON.stringify(b);
+  if (same(theirs, port)) return undefined;
+  if (c.declared === "q101")
+    return "an upload URL with user information or a port is refused (q101)";
+  if (same({ ...theirs, err: originalError(theirs.err) }, port))
+    return "macOS names another step for an unreadable query file";
+  if (same(expectedOf(theirs), port))
+    return /^linear v/.test(theirs.out)
+      ? "the version number"
+      : "help without the lines of --wizard, --completions and --log-level";
+  if (declaredDetail(expectedOf(theirs), port)) return "the port's own text after the prefix";
+  if (q99Equal(c.name, theirs, port)) return "an owner-approved text (q99)";
+  return "NOT DECLARED";
+}
+
 type Result = { out: string; err: string; status: number; files: unknown[]; mutations: unknown[] };
 function confirmNoOwnedProcesses(pid: number | undefined, name: string) {
   // Inspect only process identity fields, never another session's arguments.
@@ -306,6 +324,7 @@ async function run(c: Case, from?: string): Promise<Result> {
   }
 }
 
+const agreement: { name: string; reason?: string }[] = [];
 let differences = 0;
 let details = 0;
 for (const c of selected) {
@@ -345,6 +364,9 @@ for (const c of selected) {
     throw new Error(
       `${c.name}: expected exit ${wantedStatus}, got ${actual.status}: ${actual.err}`,
     );
+  // The original's run of this case, byte for byte as it was.
+  const said = live ? await run(c, originalDir) : undefined;
+  if (said) agreement.push({ name: c.name, reason: whyDifferent(c, said, actual) });
   const path = join(import.meta.dir, "cases", c.name);
   if (regressions && c.declared === "q101") {
     // q101: the port refuses non-empty user information and non-443 ports
@@ -355,7 +377,7 @@ for (const c of selected) {
       throw new Error(`${c.name}: q101 refusal mismatch`);
     }
   } else if (usage || property || regressions) {
-    const reference = expectedOf(live ? await run(c, originalDir) : records!.get<Result>(c.name));
+    const reference = expectedOf(said ?? records!.get<Result>(c.name));
     if (process.argv.includes("--trace"))
       console.log(JSON.stringify({ name: c.name, args: c.args, reference, actual }));
     if (!usage && reference.status !== wantedStatus)
@@ -414,7 +436,7 @@ for (const c of selected) {
       files: JSON.parse(await readFile(join(path, "expected.files"), "utf8")),
       mutations: JSON.parse(await readFile(join(path, "expected.mutations"), "utf8")),
     };
-    const expected = expectedOf(live ? await run(c, originalDir) : recorded);
+    const expected = expectedOf(said ?? recorded);
     if (c.name === "graphql-invalid") {
       const prefix = "Invalid input: Invalid GraphQL document: ";
       if (!actual.err.startsWith(prefix) || actual.err.length <= prefix.length + 1)
@@ -446,5 +468,7 @@ for (const c of selected) {
 }
 if (differences) throw new Error(`${differences} of ${selected.length} cases differ`);
 records?.done();
+const tally = process.argv.find((arg) => arg.startsWith("--agree="))?.slice("--agree=".length);
+if (tally) await writeFile(tally, JSON.stringify(agreement));
 if (details) console.log(`${details} refusals compared up to their declared own detail`);
 console.log(`EXIT: 0 (${selected.length} cases${live ? ", against the running original" : ""})`);
