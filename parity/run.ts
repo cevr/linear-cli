@@ -126,14 +126,24 @@ function declaredDetail(expected: Result, actual: Result): boolean {
   );
 }
 
-// doubted: a change nobody can vouch for is told as the original tells it, and then said
-// to be unknown (declared-differences.md). Everything but that line is the original's.
+// judged: where the original prints only its error for a raw mutation, the port prints
+// Linear's answer, what became of each change, the same error, and whether the change may
+// have been made. Which of these each answer gets is parity/writes.ts's to say.
 const doubt =
   "The change may or may not have been made. It was not retried: check Linear before you run it again.\n";
-function doubted(c: Case, expected: Result, actual: Result): boolean {
+function judged(c: Case, expected: Result, actual: Result): boolean {
+  if (!c.args.includes("--allow-mutation") || expected.status !== 1 || expected.out !== "")
+    return false;
+  if (actual.out !== "") {
+    try {
+      JSON.parse(actual.out);
+    } catch {
+      return false;
+    }
+  }
+  const said = actual.err.replace(/^Changes: [^\n]*\n/, "").replace(doubt, "");
   return (
-    c.args.includes("--allow-mutation") &&
-    JSON.stringify({ ...expected, err: expected.err + doubt }) === JSON.stringify(actual)
+    JSON.stringify({ ...expected, out: actual.out }) === JSON.stringify({ ...actual, err: said })
   );
 }
 
@@ -151,8 +161,8 @@ function whyDifferent(c: Case, theirs: Result, port: Result): string | undefined
       ? "the version number"
       : "help without the lines of --wizard, --completions and --log-level";
   if (declaredDetail(expectedOf(theirs), port)) return "the port's own text after the prefix";
-  if (doubted(c, expectedOf(theirs), port))
-    return "a change nobody can vouch for is said to be unknown";
+  if (judged(c, expectedOf(theirs), port))
+    return "a raw mutation prints Linear's answer and what became of each change";
   if (q99Equal(c.name, theirs, port)) return "an owner-approved text (q99)";
   return "NOT DECLARED";
 }
@@ -408,7 +418,8 @@ for (const c of selected) {
       throw new Error(
         `${c.name}: TS control expected ${wantedStatus}, got ${reference.status}: ${reference.err}`,
       );
-    if (doubted(c, reference, actual)) reference.err = actual.err;
+    if (judged(c, reference, actual))
+      Object.assign(reference, { out: actual.out, err: actual.err });
     if (usage && declaredDetail(reference, actual)) {
       details++;
       reference.err = actual.err;

@@ -54,11 +54,18 @@ Changes (the write matrix, `parity/writes.ts`):
   prints only its error, or nothing. The error line before it is the original's.
 - `issue start` reports the issue as the answer to the change shows it, and refuses to
   say `Started` when that shows another state. The original reports what it read before.
-- `api graphql` adds `success` to each field of a mutation that does not ask for it, reads
-  it, and leaves it out of what it prints. A mutation Linear answers with `success:
-  false`, or with no payload, exits 1 and prints nothing on standard output; the
-  original prints it and exits 0. Eight of Linear's mutations have no `success`; for
-  them a payload without errors is the proof.
+- `api graphql` sends a document as it was written and prints Linear's answer as the original
+  does. For a mutation it also says what the answer proves, by its exit status and on standard
+  error, where the original exits 0 for `success: false` and for a payload of null:
+  - every change made: exit 0. A payload whose `success` the document did not ask for counts
+    as made, and standard error says that it was not asked for;
+  - any change refused or unknown: exit 1, and a line `Changes: a made; b refused`. When some
+    were made and the others refused, it also says not to send the document again as it is;
+  - a field that `@skip` or `@include` leaves out is no change. When none is left, exit 0 and
+    `Changes: none`.
+- When the answer to a raw mutation is JSON but no plain success (errors, another HTTP status,
+  no data), `api graphql` prints all of it on standard output, because it can hold the id of what
+  was made. The original prints only its error there. A query's answer prints as in the original.
 - A request ends after 120 seconds, a download after 360 (`Error: The operation timed
   out.`, status 1). The original waits 360 seconds for each, with that text.
 

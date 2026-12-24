@@ -244,10 +244,28 @@ Killed by `parity/writes.ts` (each run on the rows of one command):
 - `server-error-is-refusal`: an HTTP 5xx is told as Linear's refusal.
 - `inner-error-is-refusal`: an error from inside a change that ran is told as a refusal.
 - `start-in-any-state`: `Started` for an issue the answer shows in another state.
-- `change-asks-no-success`, `raw-asks-no-success`: a mutation goes out without `success`.
-- `raw-shows-our-success`: `api graphql` prints the `success` only the port asked for.
+- `missing-payload-is-done`: a mutation answered with null counts as made.
+- `hollow-object-is-done`: a created issue with no id counts as shown.
+- `cut-transfer-is-an-answer`, `unended-chunks-are-an-answer`: whole JSON on a transfer that broke
+  off counts as Linear's answer.
+- `change-asks-no-success`: a mutation of the port's own goes out without `success`.
+- `raw-loses-the-answer`: `api graphql` prints nothing of an answer that is no plain success.
+- `raw-hides-what-was-made`: one change made and one refused is told as a refusal.
+- `raw-reads-no-skip`, `raw-reads-no-alias`: a skipped field counts as unanswered, and an aliased
+  `success` is not found.
+- `raw-hides-what-was-not-asked`: a payload without `success` is told as made, without a word.
 - `no-deadline`: the exchange waits an hour longer than its deadline.
+- `program-prints-a-claim`: a command that only reads prints `Updated: ENG-1`. It compiles; the law
+  over the source kills it.
+- `program-judges-an-invented-answer`, `program-makes-a-done`: the same command calls the judge with an
+  answer nobody sent, or writes a `Done` by hand. Neither compiles.
+- `program-answers-itself`: the same command makes a server of its own. It compiles; the law over the
+  source kills it.
 - `command-not-declared`: `issue comment` is declared as a command that only reads.
+
+Killed by `parity/browser.ts`:
+
+- `browser-not-found`: `auth` gives `open` no environment, so it is never found.
 
 Killed by `--regressions=ENV`:
 

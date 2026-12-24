@@ -93,42 +93,129 @@ type Mutant = {
   pkg: string;
   guard: string;
   args?: string[];
+  // version runs the shipping entry through version.ts, or with browser through browser.ts.
   version?: boolean;
+  browser?: boolean;
   // The write matrix kills it, not the cases; args names its rows.
   writes?: boolean;
+  // More edits of the same mutant.
+  also?: { file: string; from: string; to: string }[];
+  // The compiler kills it: the build must fail, and guard is in what it says.
+  noBuild?: boolean;
 };
 const mutants: Mutant[] = [
+  // Programs that claim a change no answer proves: a command that only reads, added to the
+  // table. The first and the last compile, and a law over the source stops them; the others
+  // do not compile.
+  ...(
+    [
+      [
+        "program-prints-a-claim",
+        "",
+        'io.Stdout.Println("Updated: ENG-1")',
+        "RED source | only package claims says that a change was made: cli/run.ergo",
+      ],
+      [
+        "program-judges-an-invented-answer",
+        "",
+        'let made = exchange.judge(exchange.answered{Trouble: None, Fields: []exchange.field{exchange.field{Key: "x", Shown: exchange.made, Asked: true}}}, func() string fails exchange.Unread { "ENG-1" }) catch {\n\t\tcase _:\n\t\t\treturn os.Exit{Code: 1, Message: "no"}\n\t\t}\n\t\tio.Stdout.Println(exchange.Report(made))',
+        "NOBUILD exchange.judge",
+      ],
+      [
+        "program-makes-a-done",
+        "",
+        'io.Stdout.Println(exchange.Report(exchange.Done[string]{value: "ENG-1"}))',
+        "NOBUILD value",
+      ],
+      [
+        "program-answers-itself",
+        "import http\n",
+        'let _ = http.InMemory(func(_ http.Request) http.Response needs http.Streaming {\n\t\t\thttp.Response{Status: 200, Header: []http.Field{}, Body: "{}"}\n\t\t})',
+        "RED source | only an answer of Linear is judged: cli/run.ergo",
+      ],
+    ] as const
+  ).map(([name, imports, body, guard]) => ({
+    name,
+    file: "cli/run.ergo",
+    from: '\tif command == "file download" {',
+    to: `\tif command == "issue rename" {\n\t\t${body}\n\t} else if command == "file download" {`,
+    also: [
+      {
+        file: "cli/arguments.ergo",
+        from: 'commandline.Command{Name: "list", Effect: commandline.Reads, About: "List issues assigned',
+        to: 'commandline.Command{Name: "rename", Effect: commandline.Reads, About: "Rename", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{}, Commands: []commandline.Command{}, Examples: []commandline.Example{}},\n\t\tcommandline.Command{Name: "list", Effect: commandline.Reads, About: "List issues assigned',
+      },
+      { file: "cli/run.ergo", from: "import io\n", to: `${imports}import io\n` },
+    ],
+    pkg: "",
+    guard: guard.replace("NOBUILD ", ""),
+    noBuild: guard.startsWith("NOBUILD"),
+    args: ["--row=source"],
+    writes: true,
+  })),
   ...(
     [
       [
         "silence-is-done",
-        "change/change.ergo",
-        "if len(done) == 0 || len(silent) > 0 || len(refused) > 0 {",
-        "if len(refused) > 0 {",
+        "exchange/exchange.ergo",
+        "\t\t\tcase None:\n\t\t\t\tunsaid\n\t\t\t}",
+        "\t\t\tcase None:\n\t\t\t\tmade\n\t\t\t}",
         "issue comment",
         "success is missing",
       ],
       [
         "refusal-is-done",
         "exchange/exchange.ergo",
-        "if b.Value { change.Succeeded } else { change.Failed }",
-        "if b.Value { change.Succeeded } else { change.Succeeded }",
+        "} else if plain || saysNo {\n\t\t\t\t\trefused",
+        "} else if plain || saysNo {\n\t\t\t\t\tmade",
         "issue comment",
         "success false, object",
       ],
       [
+        "missing-payload-is-done",
+        "exchange/exchange.ergo",
+        "if whole || saysNo && failed && !inside { refused } else { unsaid }",
+        "if whole || saysNo && failed && !inside { refused } else { made }",
+        "api graphql, asks for success",
+        "null mutation",
+      ],
+      [
+        "hollow-object-is-done",
+        "graphqlhttp/write.ergo",
+        "if !whole(made) {",
+        "if false && !whole(made) {",
+        "issue create",
+        "success true, object with empty fields",
+      ],
+      [
+        "cut-transfer-is-an-answer",
+        "exchange/exchange.ergo",
+        "else { lost{Reason: reason} }",
+        "else { arrived{Status: 200, Json: true, Read: read.Get()} }",
+        "issue start",
+        "whole JSON, shorter than its length",
+      ],
+      [
+        "unended-chunks-are-an-answer",
+        "exchange/exchange.ergo",
+        "else { lost{Reason: reason} }",
+        "else { arrived{Status: 200, Json: true, Read: read.Get()} }",
+        "issue create",
+        "whole JSON, no last chunk",
+      ],
+      [
         "server-error-is-refusal",
-        "change/change.ergo",
-        "answer.Status < 500",
-        "answer.Status < 600",
+        "exchange/exchange.ergo",
+        "r.Status < 500",
+        "r.Status < 600",
         "issue create",
         "500 JSON",
       ],
       [
         "inner-error-is-refusal",
         "exchange/exchange.ergo",
-        "if several || len(steps.Items) > 1 {",
-        "if several || len(steps.Items) > 9 {",
+        "if len(steps) == 1 { so.At",
+        "if len(steps) > 0 { so.At",
         "issue create",
         "errors inside the object, null data",
       ],
@@ -149,20 +236,44 @@ const mutants: Mutant[] = [
         "success, whole payload",
       ],
       [
-        "raw-asks-no-success",
-        "graphql/success.ergo",
-        "if known && f.Asks != plainly",
-        "if known && f.Asks == plainly",
-        "api graphql, does not ask",
-        "success, whole payload",
+        "raw-loses-the-answer",
+        "exchange/told.ergo",
+        "if r.Trouble != None { return answer.Whole(r.Answer) }",
+        "if r.Trouble != None { return None }",
+        "api graphql, asks for success",
+        "errors, success true",
       ],
       [
-        "raw-shows-our-success",
-        "exchange/exchange.ergo",
-        "for f in fields { if f.Added {",
-        "for f in fields { if f.Added && !f.Asks {",
-        "api graphql, does not ask",
-        "success, whole payload",
+        "raw-hides-what-was-made",
+        "exchange/judge.ergo",
+        "if len(done) == 0 { return denied",
+        "if len(done) >= 0 { return denied",
+        "api graphql, two changes",
+        "one made, one refused",
+      ],
+      [
+        "raw-reads-no-skip",
+        "graphql/asked.ergo",
+        'if yes.Value == (name == "skip") { skipped = true }',
+        'if yes.Value && name == "none" { skipped = true }',
+        "api graphql, one of two skipped",
+        "the other made",
+      ],
+      [
+        "raw-reads-no-alias",
+        "graphql/asked.ergo",
+        'if n.Name == "success"',
+        'if n.Key == "success"',
+        "api graphql, aliases",
+        "refused",
+      ],
+      [
+        "raw-hides-what-was-not-asked",
+        "exchange/told.ergo",
+        "\t\t\tworth = true",
+        "\t\t\tworth = end != proved",
+        "api graphql, one of two does not ask",
+        "both answered",
       ],
       [
         "no-deadline",
@@ -303,7 +414,7 @@ const mutants: Mutant[] = [
     ] as const
   ).map(([name, from, to]) => ({
     name,
-    file: name === "error-sdk-brace-uncut" ? "exchange/failure.ergo" : "exchange/exchange.ergo",
+    file: name === "error-sdk-brace-uncut" ? "exchange/failure.ergo" : "linear/write.ergo",
     from,
     to,
     pkg: "",
@@ -325,7 +436,7 @@ const mutants: Mutant[] = [
   },
   {
     name: "argv-replaces-prefix-bytewise",
-    file: "cli/argv.ergo",
+    file: "ecma/text.ergo",
     from: "i = i + width",
     to: "i = i + 1 + width*0",
     pkg: "",
@@ -450,6 +561,16 @@ const mutants: Mutant[] = [
     guard: name.endsWith("-accepted") ? ": q101 refusal mismatch" : ": parity mismatch",
     args: ["--regressions=L4", "--seed=42"],
   })),
+  {
+    name: "browser-not-found",
+    file: "cmd/linear/main.ergo",
+    from: "exec.NewHost().InheritEnv(process.Environ())",
+    to: "exec.NewHost()",
+    pkg: "",
+    guard: "RED auth, open runs",
+    version: true,
+    browser: true,
+  },
   {
     name: "root-version-undeclared",
     file: "cli/arguments.ergo",
@@ -786,10 +907,15 @@ for (const mutant of mutants) {
   const dir = await mkdtemp(join(scratch, "mutant-"));
   const module = join(dir, "ergo");
   await cp(join(root, "ergo"), module, { recursive: true });
-  const path = join(module, mutant.file);
-  const source = await readFile(path, "utf8");
-  if (source.split(mutant.from).length !== 2) throw new Error(`${mutant.name}: edit is not unique`);
-  await writeFile(path, source.replace(mutant.from, mutant.to));
+  for (const edit of [mutant, ...(mutant.also ?? [])]) {
+    const path = join(module, edit.file);
+    const source = await readFile(path, "utf8");
+    if (source.split(edit.from).length !== 2) throw new Error(`${mutant.name}: edit is not unique`);
+    await writeFile(
+      path,
+      source.replace(edit.from, () => edit.to),
+    );
+  }
   let result: { code: number; output: string };
   if (mutant.pkg) {
     result = await run(compiler, ["test", join(module, mutant.pkg), "--seed", "42"], root);
@@ -800,23 +926,32 @@ for (const mutant of mutants) {
       ["build", join(module, mutant.version ? "cmd/linear" : "cmd/linear-parity"), "-o", binary],
       root,
     );
+    if (mutant.noBuild) {
+      if (built.code === 0 || !built.output.includes(mutant.guard))
+        throw new Error(`${mutant.name}: built, or failed for the wrong reason: ${built.output}`);
+      console.log(`killed ${mutant.name}: it does not compile (${mutant.guard})`);
+      continue;
+    }
     if (built.code !== 0) throw new Error(`${mutant.name}: invalid mutant build: ${built.output}`);
     result = await run(
       process.execPath,
       [
         join(
           root,
-          mutant.version
-            ? "parity/version.ts"
-            : mutant.writes
-              ? "parity/writes.ts"
-              : "parity/run.ts",
+          mutant.browser
+            ? "parity/browser.ts"
+            : mutant.version
+              ? "parity/version.ts"
+              : mutant.writes
+                ? "parity/writes.ts"
+                : "parity/run.ts",
         ),
         ...(mutant.version
           ? [`--native=${binary}`]
           : [
               ...(mutant.args ?? ["--phase=1", "--seed=42", "--case=seed-42-team"]),
               `--binary=${binary}`,
+              ...(mutant.writes ? [`--source=${module}`] : []),
             ]),
       ],
       root,

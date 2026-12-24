@@ -119,16 +119,24 @@ native result for these exceptions.
 
 # The write matrix
 
-`bun parity/writes.ts` crosses every command that changes something with 39 kinds of
+`bun parity/writes.ts` crosses every command that changes something with 42 kinds of
 answer: whole, empty, null, `success: false`, errors with and without data, each class
 of HTTP status, bodies cut short, dropped connections, a server that never answers and
 redirects. Each cell states its outcome: DONE (exit 0, says what changed), REFUSED
 (exit 1, claims nothing) or UNKNOWN (exit 1, says the change may or may not have been
-made and was not retried). It also checks that a change is sent at most once, asks for
-`success`, and ends within its deadline. The commands come from the program's own table
+made and was not retried). `api graphql` always prints the JSON that arrived; for a document of
+several changes it has PARTLY too (exit 1, names what was made and what was refused). The law
+also checks that a change is sent at most once, asks for
+`success` (a raw document goes out as it was written), and ends within its deadline. Two laws read
+the source: only `ergo/claims` has words that claim a change, and only `ergo/exchange` judges an
+answer. The commands come from the program's own table
 (`LINEAR_PARITY_COMMANDS=1`), so one that changes something and has no row fails.
 `LINEAR_PARITY_DEADLINE` sets the offline entry's deadline in milliseconds; the shipped
-entry reads neither variable. `--row=NAME` runs the rows whose names start so.
+entry reads neither variable. `--row=NAME` runs the rows whose names start so, and
+`--source=DIR` reads other sources.
+
+`bun parity/browser.ts --native=PATH` runs `auth` of the shipping binary with a fake `open`
+on its PATH, which records what it was given.
 
 # Error and argv properties
 
@@ -141,6 +149,6 @@ repro and the fixture membership property (HTTP 200, error statusCode 400).
 `bun parity/run.ts --regressions=LUTF8 --seed=42 --trace` passes exact invalid
 UTF-8 argv bytes via the POSIX `parity/argv.pl` exec adapter, then compares
 titles, comment bodies and upload URLs with the recorded reference. Perl is a
-test adapter only; the product decoder is `ergo/cli/argv.ergo`. A failed
+test adapter only; the product decoder is `ergo/ecma/text.ergo`. A failed
 comparison prints the raw hex bytes and replay command. No real network or
 token is used.
