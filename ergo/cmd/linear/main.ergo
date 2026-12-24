@@ -57,8 +57,9 @@ func main() fails os.Exit needs Ambient {
 		return os.Exit{Code: 1, Message: "invalid HTTP limits"}
 	}
 	let uploads = uploadhttp.New(remote, linear.UploadOrigin(), "", credentials, clock, fileWithin)
-	// auth runs `open` on the key page, as the original does.
-	let opener = exec.NewHost()
+	// auth runs `open` on the key page, as the original does. A program is looked up on
+	// the PATH it is given, so it gets this one's environment.
+	let opener = exec.NewHost().InheritEnv(process.Environ())
 	let settings = tomlconfig.New(disk, cwd, home)
 	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawQueries: tracker, linear.RawChanges: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, cli.Workspace: cli.NewWorkspace(disk, cwd), fs.Files: disk, fs.Writes: disk } {
 		try cli.Run(process.Args())
