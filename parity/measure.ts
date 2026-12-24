@@ -179,10 +179,9 @@ try {
   const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
   const route =
     refusal === undefined
-      ? "The Go route is what ships. The native image waits on GAPS.md 5."
+      ? "The Go route is what ships. The native column is `linear` too,\nbut only for the commands that ask nothing of Linear: its http has no TLS, no deadline and no proxy\n(GAPS.md 1, 5, 7 and 12)."
       : `The Go route is what ships. The native compiler refuses \`linear\` on this platform
-(\`ergo-self build ergo/cmd/linear\`, GAPS.md 1), and its http refuses a URL the original
-downloads (GAPS.md 5):
+(\`ergo-self build ergo/cmd/linear\`):
 
 \`\`\`
 ${refusal.split("\n")[0]}

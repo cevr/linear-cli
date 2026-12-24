@@ -1,7 +1,7 @@
 // One Ergo program to one binary. ergo's Go route builds what ships. The native
 // compiler (`ergo-self`) builds it only when ERGO_NATIVE names that compiler,
-// until ergo/GAPS.md 1 and 5 are fixed: on macOS it cannot link linear, and its
-// http refuses an upload URL that the original downloads.
+// until ergo/GAPS.md 1, 5, 7 and 12 are fixed: its http speaks no TLS, so a native
+// linear cannot reach Linear.
 import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -3,41 +3,64 @@
 What the Ergo compiler could not do for this program, or said wrongly, at the pin in
 `ergo-toolchain.json` (darwin/arm64). The port has no `import go`, no `go.Foreign` and no `extern`.
 
+Linear ships by the Go route on every platform. The native compiler builds it at this pin; gaps 1, 5, 7
+and 12 keep the native build from shipping, 1 before all.
+
 | Where                                                    | Gap                                                                                                                                               |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cmd/linear/main.ergo:61`                                | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                          |
+| `cmd/linear/main.ergo:42`                                | 1. The native `http` has no TLS and resolves no names, so a native linear cannot reach Linear at all                                              |
 | `cli/issue.ergo:93`                                      | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                                                 |
 | `graphqlhttp/issue.ergo:61`                              | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value`                            |
-| `exchange/exchange.ergo:61`, `uploadhttp/upload.ergo:43` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                                |
-| `uploadhttp/upload.ergo:35`                              | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform   |
-| `exchange/exchange.ergo:75`                              | 6. The native compiler cannot infer `option.GetOr` over a prelude `Option`; the port uses the method                                              |
+| `exchange/exchange.ergo:59`, `uploadhttp/upload.ergo:35` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                                |
+| `uploadhttp/upload.ergo:43`                              | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends                                                   |
+| `exchange/exchange.ergo:73`                              | 6. The native compiler cannot infer `option.GetOr` over a prelude `Option`; the port uses the method                                              |
 | `cmd/linear/main.ergo:42`                                | 7. The native `http` client ignores `HTTP_PROXY` and `HTTPS_PROXY`, which the original and the Go route follow                                    |
-| `exchange/exchange.ergo:49`                              | 8. Std `http` gives a name that does not resolve as `Transport`, the cause of an exchange that broke; only its text says that nothing was sent    |
-| `exchange/exchange.ergo:67`, `uploadhttp/upload.ergo:42` | 9. Std `http` takes three time limits from a client, checks them and never uses them, so a silent server holds a program for ever                 |
-| `exchange/exchange.ergo:34`, `uploadhttp/upload.ergo:26` | 10. The Go route cannot build a `timeout.After` whose body gives an `http.Response`                                                               |
-| `graphqlhttp/client.ergo:18`                             | 11. Std `json` decodes a long string from a stream in quadratic time, so an answer that is decoded is held twice: once as text, once as its value |
+| `exchange/exchange.ergo:42`                              | 8. Std `http` gives a name that does not resolve as `Transport`, the cause of an exchange that broke; only its text says that nothing was sent    |
+| `exchange/exchange.ergo:65`, `uploadhttp/upload.ergo:42` | 9. Std `http` takes three time limits from a client, checks them and never uses them, so a silent server holds a program for ever                 |
+| `exchange/exchange.ergo:32`, `uploadhttp/upload.ergo:26` | 10. The Go route cannot build a `timeout.After` whose body gives an `http.Response`                                                               |
+| `graphqlhttp/client.ergo:22`                             | 11. Std `json` decodes a long string from a stream in quadratic time, so an answer that is decoded is held twice: once as text, once as its value |
+| `exchange/exchange.ergo:66`, `uploadhttp/upload.ergo:43` | 12. A deadline does not end the native `SendInto` or `SendURL`, so a silent server holds a native program for ever                                |
 
-## 1. Native darwin link: `_setrlimit`
+## 1. Native: `http` has no TLS and resolves no names
 
-Ergo commit 698f2c4391 fixes it; the pin does not hold that commit. `ergo check` and the Go route
-accept the program. For linux/arm64 the native compiler builds linear.
+At this pin the native compiler builds and links linear on darwin, and `--version`, `--help` and
+opening the browser work. But Linear is at `https://api.linear.app`, and the native `http` can
+neither look that name up nor speak TLS (Ergo's `docs/specs/crypto-tls.md`), so no command that
+asks Linear can work. The name of gap 8 gives the second line below. With a server on port 9999
+that closes each connection:
 
 ```
-$ ergo-self build -o x .
-ergo build: native route refused: probe/execrun.main: emit link: import: input 21: undefined symbol _setrlimit is not one this linker binds from libSystem (__NSGetExecutablePath, ___error, __exit, __tlv_bootstrap, _abort, _accept, _arc4random_buf, _bind, _bzero, _calloc, _chdir, _clock_gettime, _clonefile, _close, _closedir, _connect, _dup, _dup2, _execve, _exit, _faccessat, _fchmod, _fchmodat, _fclonefileat, _fcntl, _fdopendir, _flock, _fork, _free, _fstat, _fstatat, _fsync, _getcwd, _getenv, _getfsstat, _getpagesize, _getpeername, _getpid, _getppid, _getrlimit, _getsockname, _getsockopt, _grantpt, _ioctl, _isatty, _kevent, _kill, _killpg, _kqueue, _linkat, _listen, _lseek, _madvise, _malloc, _memcmp, _memcpy, _memmove, _memset, _mkdirat, _mmap, _munmap, _nanosleep, _open, _openat, _os_sync_wait_on_address, _os_sync_wake_by_address_all, _os_sync_wake_by_address_any, _pipe, _poll, _posix_openpt, _pread, _proc_pidinfo, _pthread_create, _pthread_join, _pthread_key_create, _pthread_mutex_lock, _pthread_mutex_unlock, _pthread_once, _pthread_setspecific, _pthread_sigmask, _ptsname_r, _pwrite, _raise, _read, _readdir, _readlinkat, _realpath, _recvmsg, _renameat, _renameatx_np, _sched_yield, _sendmsg, _setpgid, _setsid, _setsockopt, _sigaction, _sigpending, _sigprocmask, _sigwait, _socket, _stat, _statfs, _strlen, _strncmp, _symlinkat, _sysconf, _sysctl, _tcgetattr, _tcsetattr, _unlinkat, _unlockpt, _wait4, _waitpid, _write) [lane E3]
+native: Transport: TLS is not on the native route (docs/specs/crypto-tls.md)
+        Transport: name resolution is not on the native route (docs/specs/crypto-tls.md)
+go:     Transport: EOF
 ```
 
 ```ergo
-import exec
+import http
 import io
-import os
 
-func main() needs os.Ambient {
-	let r = exec.NewHost().Run(exec.New("true", []string{})) catch {
+func main() needs Ambient {
+	let out = io.NewHost()
+	let net = http.NewClient("https://127.0.0.1:9999", http.Limits{MaxBodyBytes: 100, MaxHeaderBytes: 1000, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, []http.Credential{}) catch {
 	case _:
+		out.Println("no client")
 		return
 	}
-	io.NewHost().Println("\(r.Status)")
+	let _ = net.Send(http.Request{Method: "GET", Path: "/", RawPath: "", Query: []http.Field{}, Header: []http.Field{}, Body: http.Buffered{Text: ""}}) catch {
+	case http.RequestFailed as f:
+		match f.Cause {
+		case http.Transport as t:
+			out.Println("Transport: " + t.Reason)
+		case http.Malformed as m:
+			out.Println("Malformed: " + m.Reason)
+		case http.Refused:
+			out.Println("Refused")
+		case _:
+			out.Println("another cause")
+		}
+		return
+	}
+	out.Println("answered")
 }
 ```
 
@@ -339,10 +362,11 @@ description took 11.4 s and 449 MB instead of 0.2 s and 249 MB, against 0.1 s an
 the original. So `issue view` uses `json.Decode`. `api graphql` decodes nothing and is not affected.
 
 ```
-3200 KiB: Decode 2.085458ms, DecodeStream 55.279625ms
-6400 KiB: Decode 4.355666ms, DecodeStream 191.612125ms
-12800 KiB: Decode 7.595167ms, DecodeStream 744.843166ms
-25600 KiB: Decode 15.597666ms, DecodeStream 2.929767875s
+go:     3200 KiB: Decode 4.755417ms, DecodeStream 65.978167ms
+        6400 KiB: Decode 7.725125ms, DecodeStream 279.028542ms
+        12800 KiB: Decode 8.729042ms, DecodeStream 864.19225ms
+        25600 KiB: Decode 16.867292ms, DecodeStream 3.697389583s
+native: 25600 KiB: Decode 94.453ms, DecodeStream 17.238498s
 ```
 
 ```ergo
@@ -389,5 +413,47 @@ func Read(f first) Option[string] fails io.ReadFailed {
 	if f.begun.Get() { return try f.rest.Read() }
 	f.begun.Set(true)
 	Some[string]{Value: "{\"a\":\""}
+}
+```
+
+## 12. Native: a deadline does not end `SendInto`
+
+`timeout.After` ends `Send` on both routes. On the native route it does not end `SendInto`: with a
+server that accepts and never answers, the program below still waited when it was stopped after 5
+seconds. `file download`, which uses `SendURL`, waits in the same way. The port reads every answer
+through these two, so 21 of the 396 cells of `parity/writes.ts` fail on a native build, all of them
+a server that goes silent before or inside its answer.
+
+```
+native: (no output after 5 s; killed)
+go:     gave up
+```
+
+```ergo
+import http
+import io
+import time
+import timeout
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let net = http.NewClient("http://127.0.0.1:9999", http.Limits{MaxBodyBytes: 100, MaxHeaderBytes: 1000, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, []http.Credential{}) catch {
+	case _:
+		return
+	}
+	let said = with context { time.Scheduler: time.NewLiveScheduler() } {
+		timeout.After(1s) {
+			let got = try net.SendInto(http.Request{Method: "GET", Path: "/", RawPath: "", Query: []http.Field{}, Header: []http.Field{}, Body: http.Buffered{Text: ""}}, http.Statuses{Values: []int{200}}, func(_ string) fails http.SinkFailed {})
+			got.Status
+		}
+	} catch {
+	case timeout.Expired:
+		out.Println("gave up")
+		return
+	case _:
+		out.Println("failed")
+		return
+	}
+	out.Println("\(said)")
 }
 ```
