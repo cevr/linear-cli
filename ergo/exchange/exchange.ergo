@@ -1,14 +1,12 @@
 // Package exchange is the only way to Linear's GraphQL API. Ask sends a document that
 // holds no mutation. Change is the one place every change passes through: it gives a
-// change.Done, which the answer has to prove, or fails. The network is private to a
+// Done, which the answer has to prove, or fails. The network is private to a
 // Line, so no command can send a change and drop what became of it.
 import http
 import json
 import linearport/answer
-import linearport/change
 import linearport/credential
 import linearport/graphql
-import linearport/linear
 import linearport/transport
 import slices
 import strings
@@ -107,143 +105,166 @@ func replyOf(a arrived) reply {
 	reply{Status: a.Status, Answer: read, Trouble: if plain { None } else { Some[string]{Value: failure(a.Status, quotable(read))} }}
 }
 
-// refusal is the failure a message tells. The original classifies the SDK's rendered
-// text, not the HTTP status: Linear can send GraphQL errors with HTTP 200.
-func refusal[T](message string) T fails linear.ApiError | linear.AuthError {
-	if strings.Contains(message, "Authentication") || strings.Contains(message, "401") {
-		return linear.AuthError{Message: "Invalid API token"}
-	}
-	linear.ApiError{Message: message}
-}
-
 // Ask gives the data of a query's answer.
-func Ask(l Line, query graphql.Query, variables json.Value) answer.Data fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+func Ask(l Line, query graphql.Query, variables json.Value) answer.Data fails Refused | credential.NoToken | credential.ConfigError {
 	try AskWith(l, try l.credentials.Load(), query, variables)
 }
 
 // AskWith asks with a token a person gave, not the stored one.
-func AskWith(l Line, token credential.Token, query graphql.Query, variables json.Value) answer.Data fails linear.ApiError | linear.AuthError {
+func AskWith(l Line, token credential.Token, query graphql.Query, variables json.Value) answer.Data fails Refused {
 	let a = match post(l, token, graphql.QueryText(query), variables) {
 	case unsent as u:
-		return linear.ApiError{Message: u.Reason}
+		return Refused{Message: u.Reason}
 	case lost as x:
-		return linear.ApiError{Message: x.Reason}
+		return Refused{Message: x.Reason}
 	case arrived as a:
 		a
 	}
 	let r = replyOf(a)
 	match r.Trouble {
 	case Some[string] as said:
-		return try refusal[answer.Data](said.Value)
+		return Refused{Message: said.Value}
 	case None:
 	}
 	answer.Get(r.Answer, "data").GetOr(answer.NewData([]string{}))
 }
 
-// shown is what the data says of one changed field.
-func shown(data Option[json.Value], field graphql.Field) change.Shown {
-	match member(data, field.Key) {
-	case Some[json.Value] as payload:
-		match payload.Value {
-		case json.Object:
-			if !field.Asks { return change.Succeeded }
-		case _:
-			return change.Silent
-		}
-		match member(Some[json.Value]{Value: payload.Value}, "success") {
-		case Some[json.Value] as said:
-			match said.Value {
-			case json.Boolean as b:
-				if b.Value { change.Succeeded } else { change.Failed }
-			case _:
-				change.Unclear
+// sayings are the paths of an answer's errors: At, a change that itself failed; Inside,
+// one that ran, with an error past it; Loose, an error that names no place.
+type sayings { At []string, Inside []string, Loose bool }
+
+func sayingsOf(errors Option[answer.Data]) sayings {
+	let mut so = sayings{At: []string{}, Inside: []string{}, Loose: false}
+	let list = match errors {
+	case Some[answer.Data] as d:
+		answer.Value(d.Value)
+	case None:
+		return so
+	}
+	match list {
+	case json.Array as all:
+		for e in all.Items {
+			let steps = match member(Some[json.Value]{Value: e}, "path") {
+			case Some[json.Value] as path:
+				match path.Value {
+				case json.Array as a:
+					a.Items
+				case _:
+					[]json.Value{}
+				}
+			case None:
+				[]json.Value{}
 			}
-		case None:
-			change.Unclear
+			let key = if len(steps) == 0 { None } else { text(Some[json.Value]{Value: steps[0]}) }
+			match key {
+			case Some[string] as k:
+				if len(steps) == 1 { so.At = so.At.Append(k.Value) } else { so.Inside = so.Inside.Append(k.Value) }
+			case None:
+				so.Loose = true
+			}
+		}
+	case _:
+		so.Loose = answer.Truthy(errors)
+	}
+	so
+}
+
+// said is the "success" of a payload under the names it was asked for, or None when it
+// is not a boolean. One that was not asked for is true: the payload is there.
+func said(payload json.Value, names []string) Option[bool] {
+	if len(names) == 0 { return Some[bool]{Value: true} }
+	match member(Some[json.Value]{Value: payload}, names[0]) {
+	case Some[json.Value] as v:
+		match v.Value {
+		case json.Boolean as b:
+			Some[bool]{Value: b.Value}
+		case _:
+			None
 		}
 	case None:
-		change.Silent
+		None
 	}
 }
 
-// deep reports an error from inside a changed field, whose change ran, or from one
-// field of several, whose others may have.
-func deep(errors Option[answer.Data], several bool) bool {
-	match errors {
-	case Some[answer.Data] as d:
-		match answer.Value(d.Value) {
-		case json.Array as list:
-			for e in list.Items {
-				match member(Some[json.Value]{Value: e}, "path") {
-				case Some[json.Value] as path:
-					match path.Value {
-					case json.Array as steps:
-						if several || len(steps.Items) > 1 { return true }
-					case _:
-					}
-				case None:
-				}
-			}
-		case _:
+// judged is what the answer says of each change the request asked for. A change is
+// refused only by Linear's own word: success false, an error at the change itself, or a
+// request that failed as a whole, before any change ran.
+func judged(r reply, asked []graphql.Field) []field {
+	let data = Some[json.Value]{Value: answer.Value(answer.Get(r.Answer, "data").GetOr(answer.NewData([]string{})))}
+	let errors = sayingsOf(answer.Get(r.Answer, "errors"))
+	let good = r.Status >= 200 && r.Status < 300
+	let plain = r.Trouble == None
+	let saysNo = good && answer.Truthy(answer.Get(r.Answer, "errors")) || r.Status >= 400 && r.Status < 500 && r.Status != 408
+	let mut whole = saysNo && len(errors.At) == 0 && len(errors.Inside) == 0
+	let mut payloads = []Option[json.Value]{}
+	for f in asked {
+		let payload = match member(data, f.Key) {
+		case Some[json.Value] as p:
+			if p.Value == json.Null { None } else { Some[json.Value]{Value: p.Value} }
+		case None:
+			None
 		}
-	case None:
+		if payload != None { whole = false }
+		payloads = payloads.Append(payload)
 	}
-	false
+	let mut fields = []field{}
+	for i in 0..len(asked) {
+		let key = asked[i].Key
+		let failed = slices.Contains(errors.At, key)
+		let inside = slices.Contains(errors.Inside, key)
+		let so shown = match payloads[i] {
+		case Some[json.Value] as p:
+			match said(p.Value, asked[i].Success) {
+			case Some[bool] as yes:
+				if yes.Value {
+					if plain || good && !failed && !inside && !errors.Loose { made } else { unsaid }
+				} else if plain || saysNo {
+					refused
+				} else {
+					unsaid
+				}
+			case None:
+				unsaid
+			}
+		case None:
+			if whole || saysNo && failed && !inside { refused } else { unsaid }
+		}
+		fields = fields.Append(field{Key: key, Shown: so, Asked: len(asked[i].Success) > 0})
+	}
+	fields
 }
 
 // Change sends a mutation once and gives what read takes from its data, only when the
 // answer proves that every field of it was changed.
-func Change[T](l Line, mutation graphql.Mutation, variables json.Value, read func(data answer.Data) T fails change.Unread) change.Done[T] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+func Change[T](l Line, mutation graphql.Mutation, read func(data answer.Data) T fails Unread) Done[T] fails Refused | Unknown | credential.NoToken | credential.ConfigError {
 	let token = try l.credentials.Load()
 	let mut data = answer.NewData([]string{})
-	let outcome change.Outcome = match post(l, token, graphql.MutationText(mutation), variables) {
+	let came outcome = match post(l, token, graphql.MutationText(mutation), NoVariables()) {
 	case unsent as u:
-		change.Unsent{Reason: u.Reason}
+		never{Reason: u.Reason}
 	case lost as x:
-		change.Lost{Reason: x.Reason}
+		silent{Reason: x.Reason}
 	case arrived as a:
 		let r = replyOf(a)
 		data = answer.Get(r.Answer, "data").GetOr(data)
-		let tree = answer.Value(data)
-		let mut fields = []change.Field{}
-		for f in graphql.Fields(mutation) { fields = fields.Append(change.Field{Key: f.Key, Shown: shown(Some[json.Value]{Value: tree}, f)}) }
-		change.Answered{Status: r.Status, Errors: answer.Truthy(answer.Get(r.Answer, "errors")), Trouble: r.Trouble, Deep: deep(answer.Get(r.Answer, "errors"), len(fields) > 1), Fields: fields}
+		answered{Trouble: r.Trouble, Fields: judged(r, graphql.Fields(mutation, NoVariables()))}
 	}
-	change.Judge(outcome, func() T fails change.Unread { try read(data) }) catch {
-	case change.Refused as e:
-		return try refusal[change.Done[T]](e.Message)
-	case change.Unknown as e:
-		return e
-	}
+	try judge(came, func() T fails Unread { try read(data) })
 }
 
-// Raw sends a mutation a person wrote and gives its data as Linear spelled it, without
-// the "success" that only we asked for.
-func Raw(l Line, mutation graphql.Mutation, variables json.Value) change.Done[answer.Data] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
-	try Change(l, mutation, variables, func(data answer.Data) answer.Data fails change.Unread { asWritten(data, graphql.Fields(mutation)) })
-}
-
-func asWritten(data answer.Data, fields []graphql.Field) answer.Data {
-	let mut ours = []string{}
-	for f in fields { if f.Added { ours = ours.Append(f.Key) } }
-	if len(ours) == 0 { return data }
-	match answer.Value(data) {
-	case json.Object as whole:
-		let mut members = []json.Member{}
-		for m in whole.Members { members = members.Append(json.Member{Key: m.Key, Value: if slices.Contains(ours, m.Key) { withoutSuccess(m.Value) } else { m.Value }}) }
-		answer.NewData([]string{json.Encode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, json.Object{Members: members})})
-	case _:
-		data
-	}
-}
-
-func withoutSuccess(payload json.Value) json.Value {
-	match payload {
-	case json.Object as o:
-		let mut kept = []json.Member{}
-		for m in o.Members { if m.Key != "success" { kept = kept.Append(m) } }
-		json.Object{Members: kept}
-	case _:
-		payload
+// Raw sends a mutation a person wrote once, as it is, and gives Linear's answer with
+// what it proves of each change the document asks for.
+func Raw(l Line, mutation graphql.Mutation, variables json.Value) Told fails credential.NoToken | credential.ConfigError {
+	let token = try l.credentials.Load()
+	match post(l, token, graphql.MutationText(mutation), variables) {
+	case unsent as u:
+		Told{text: None, fields: "", end: denied{Message: u.Reason}}
+	case lost as x:
+		Told{text: None, fields: "", end: open{Message: x.Reason}}
+	case arrived as a:
+		let r = replyOf(a)
+		let fields = judged(r, graphql.Fields(mutation, variables))
+		let end verdict = if len(fields) == 0 && r.Trouble == None { proved } else { weigh(answered{Trouble: r.Trouble, Fields: fields}) }
+		Told{text: answerText(r), fields: listed(fields, end), end: end}
 	}
 }

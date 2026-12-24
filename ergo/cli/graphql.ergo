@@ -3,9 +3,9 @@ import fs
 import io
 import json
 import linearport/answer
-import linearport/change
 import linearport/commandline
 import linearport/credential
+import linearport/exchange
 import linearport/graphql
 import linearport/linear
 import os
@@ -77,7 +77,7 @@ func workspaceQuery(path string) string fails linear.InvalidInput needs fs.Files
 	text
 }
 
-func apiGraphQL(v commandline.Values) fails os.Exit | linear.InvalidInput | linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError needs linear.RawQueries | linear.RawChanges | io.Stdout | fs.Files | Workspace {
+func apiGraphQL(v commandline.Values) fails os.Exit | linear.InvalidInput | linear.ApiError | linear.AuthError | exchange.Unknown | credential.NoToken | credential.ConfigError needs linear.RawQueries | linear.RawChanges | io.Stdout | io.Stderr | fs.Files | Workspace {
 	if commandline.Has(v, queryFlag) && commandline.Has(v, queryFileFlag) { return linear.InvalidInput{Message: "Use exactly one of --query or --query-file"} }
 	if !commandline.Has(v, queryFlag) && !commandline.Has(v, queryFileFlag) { return linear.InvalidInput{Message: "--query or --query-file is required"} }
 	let documentText = if commandline.Has(v, queryFlag) { commandline.Text(v, queryFlag, "") } else { try workspaceQuery(commandline.Text(v, queryFileFlag, "")) }
@@ -98,12 +98,14 @@ func apiGraphQL(v commandline.Values) fails os.Exit | linear.InvalidInput | line
 	case _:
 		return linear.InvalidInput{Message: "--variables must be a JSON object: SchemaError(Expected object)"}
 	}
-	let data = match document {
+	match document {
 	case graphql.Query as q:
-		try linear.RawQueries.Query(q, variables)
+		for piece in answer.Pieces(try linear.RawQueries.Query(q, variables)) { io.Stdout.Print(piece) }
+		io.Stdout.Println("")
 	case graphql.Mutation as m:
-		change.Report(try linear.RawChanges.Change(m, variables))
+		try exchange.Tell(try linear.RawChanges.Change(m, variables)) catch {
+		case exchange.Refused as e:
+			return try linear.Refusal[os.Exit](e.Message)
+		}
 	}
-	for piece in answer.Pieces(data) { io.Stdout.Print(piece) }
-	io.Stdout.Println("")
 }

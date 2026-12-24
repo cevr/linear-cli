@@ -145,6 +145,7 @@ bun parity/run.ts --phase=6                       # fixed cases (parity/cases)
 bun parity/run.ts --phase=6 --property=1000       # the generated read property
 for r in L0 L3 L4 L7 LUTF8 ENV; do bun parity/run.ts --regressions=$r --seed=42; done
 bun parity/writes.ts                              # every write against every answer
+bun parity/browser.ts --native=bin/linear-ergo    # auth opens the key page
 bun parity/mutants.ts                             # the mutant ledger
 bun scripts/release.ts   # the four native binaries the package ships, in npm/
 bun scripts/smoke.ts     # pack, install with bun and npm, run the installed linear

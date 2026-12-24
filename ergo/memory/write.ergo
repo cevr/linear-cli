@@ -1,7 +1,13 @@
-import linearport/change
+import fstest
+import http
+import linearport/answer
 import linearport/credential
+import linearport/exchange
+import linearport/graphql
 import linearport/linear
+import linearport/tokenfile
 import sync
+import time
 
 type Mutation = StateChanged{Id string, StateId string} | IssueCreated{Input linear.CreateInput} | CommentAdded{Id linear.Selector, Body string}
 type Writes { events sync.Ref[[]Mutation] } implements linear.Writer
@@ -9,26 +15,27 @@ func NewWrites() Writes               { Writes{events: sync.NewRef[[]Mutation]([
 func Events(w Writes) []Mutation      { w.events.Get() }
 func record(w Writes, event Mutation) { w.events.Update(func(events []Mutation) []Mutation { events.Append(event) }) }
 
-// made is the answer of a server that made the change, read as any other.
-func made[T](value T) change.Done[T] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
-	let answered = change.Answered{Status: 200, Errors: false, Trouble: None, Deep: false, Fields: []change.Field{change.Field{Key: "change", Shown: change.Succeeded}}}
-	change.Judge(answered, func() T fails change.Unread { value }) catch {
-	case change.Refused as e:
-		return linear.ApiError{Message: e.Message}
-	case change.Unknown as e:
-		return e
+// made asks a server that makes every change: a Done comes from an answer here too.
+func made[T](value T) exchange.Done[T] fails linear.ApiError | linear.AuthError | exchange.Unknown | credential.NoToken | credential.ConfigError {
+	let net = http.InMemory(func(_ http.Request) http.Response needs http.Streaming {
+		http.Response{Status: 200, Header: []http.Field{http.Field{Name: "Content-Type", Value: "application/json"}}, Body: "{\"data\":{\"change\":{\"success\":true}}}"}
+	})
+	let credentials = tokenfile.New(fstest.NewMemory(), fstest.NewMemory(), ".", Some[string]{Value: "synthetic"})
+	try exchange.Change(exchange.New(net, credentials, time.NewManual(0), 60s), graphql.Change("change", "id: 1", ""), func(_ answer.Data) T fails exchange.Unread { value }) catch {
+	case exchange.Refused as e:
+		return try linear.Refusal[exchange.Done[T]](e.Message)
 	}
 }
 
-func Start(w Writes, plan linear.Started) change.Done[linear.Started] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+func Start(w Writes, plan linear.Started) exchange.Done[linear.Started] fails linear.ApiError | linear.AuthError | exchange.Unknown | credential.NoToken | credential.ConfigError {
 	record(w, StateChanged{Id: plan.Issue.Id, StateId: plan.State.Id})
 	try made(plan)
 }
-func Create(w Writes, input linear.CreateInput) change.Done[linear.Reference] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+func Create(w Writes, input linear.CreateInput) exchange.Done[linear.Reference] fails linear.ApiError | linear.AuthError | exchange.Unknown | credential.NoToken | credential.ConfigError {
 	record(w, IssueCreated{Input: input})
 	try made(linear.Reference{Id: "created", Identifier: "ENG-1", Title: input.Title, Url: "https://linear.app/issue/ENG-1"})
 }
-func Comment(w Writes, id linear.Selector, body string) change.Done[linear.CommentCreated] fails linear.ApiError | linear.AuthError | change.Unknown | credential.NoToken | credential.ConfigError {
+func Comment(w Writes, id linear.Selector, body string) exchange.Done[linear.CommentCreated] fails linear.ApiError | linear.AuthError | exchange.Unknown | credential.NoToken | credential.ConfigError {
 	record(w, CommentAdded{Id: id, Body: body})
 	try made(linear.CommentCreated{Id: "comment", Url: "https://linear.app/comment/comment"})
 }

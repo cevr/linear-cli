@@ -1,0 +1,26 @@
+// Package claims holds the words that say a change was made. Text takes a Done, so none
+// of them can be said of a change that Linear's answer does not prove; parity/writes.ts
+// fails when another package's text claims a change.
+import json
+import linearport/exchange
+import linearport/linear
+
+type Claim = Started{By exchange.Done[linear.Started]} | Created{By exchange.Done[linear.Reference]} | Commented{By exchange.Done[linear.CommentCreated]}
+
+// Text is what a command prints of its change: lines for a person, or one line of JSON.
+func Text(c Claim, asJson bool) string {
+	match c {
+	case Started as s:
+		let made = exchange.Report(s.By)
+		if asJson { return json.Encode(json.Codec[linear.Started]{MaxBytes: 0, MaxDepth: 0}, made) }
+		"\nStarted: " + made.Issue.Identifier + " - " + made.Issue.Title + "\nState changed to: " + made.State.Name + "\n\nBranch name: " + made.BranchName + "\n"
+	case Created as s:
+		let made = exchange.Report(s.By)
+		if asJson { return json.Encode(json.Codec[linear.Reference]{MaxBytes: 0, MaxDepth: 0}, made) }
+		"\nCreated: " + made.Identifier + " - " + made.Title + "\nURL: " + made.Url + "\n"
+	case Commented as s:
+		let made = exchange.Report(s.By)
+		if asJson { return json.Encode(json.Codec[linear.CommentCreated]{MaxBytes: 0, MaxDepth: 0}, made) }
+		"Comment created: " + made.Url
+	}
+}

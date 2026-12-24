@@ -1,0 +1,202 @@
+import json
+import slices
+import strings
+
+// This file says which changes a mutation asks for, as the server collects them: by
+// aliases, fragments, and @skip and @include under the variables that are sent.
+
+type Fragment { Name string, At Parser }
+
+// operation is one mutation of a document: At is its selection, Defaults the values its
+// boolean variables have when none is sent.
+type operation { At Parser, Defaults Map[string, bool] }
+
+type view { variables json.Value, defaults Map[string, bool], fragments []Fragment }
+
+// node is one field of a selection: Key is its name in the answer. Opens are the
+// selections of its payload.
+type node { Key string, Name string, Opens []Parser }
+
+// past is the place after the bracket that closes the one at p.
+func past(p Parser) Parser {
+	let mut depth = 0
+	let mut next = p
+	for {
+		let said = peek(next).Text
+		next = bump(next)
+		if said == "(" || said == "{" || said == "[" { depth = depth + 1 }
+		if said == ")" || said == "}" || said == "]" { depth = depth - 1 }
+		if depth == 0 || peek(next).Kind == "end" { return next }
+	}
+}
+
+// defaults reads the variable definitions at p.
+func defaults(p Parser) Map[string, bool] {
+	let mut found = Map[string, bool]{}
+	if peek(p).Text != "(" { return found }
+	let end = past(p).at
+	let mut name = ""
+	let mut next = bump(p)
+	for next.at < end {
+		let said = peek(next).Text
+		next = bump(next)
+		if said == "$" { name = peek(next).Text }
+		if said == "=" && (peek(next).Text == "true" || peek(next).Text == "false") { found[name] = peek(next).Text == "true" }
+	}
+	found
+}
+
+// condition is the boolean at p, or None when it is not one: the server refuses that.
+func condition(v view, p Parser) Option[bool] {
+	if peek(p).Text != "$" { return if peek(p).Text == "true" || peek(p).Text == "false" { Some[bool]{Value: peek(p).Text == "true"} } else { None } }
+	let name = peek(bump(p)).Text
+	match v.variables {
+	case json.Object as sent:
+		let mut found Option[json.Value] = None
+		for m in sent.Members { if m.Key == name { found = Some[json.Value]{Value: m.Value} } }
+		match found {
+		case Some[json.Value] as value:
+			return match value.Value {
+			case json.Boolean as b:
+				Some[bool]{Value: b.Value}
+			case _:
+				None
+			}
+		case None:
+		}
+	case _:
+	}
+	v.defaults.Get(name)
+}
+
+type directed { Skipped bool, Next Parser }
+
+// directedBy reads the directives at p.
+func directedBy(v view, p Parser) directed {
+	let mut skipped = false
+	let mut next = p
+	for peek(next).Text == "@" {
+		let name = peek(bump(next)).Text
+		next = bump(bump(next))
+		if peek(next).Text != "(" { continue }
+		if name == "skip" || name == "include" {
+			match condition(v, bump(bump(bump(next)))) {
+			case Some[bool] as yes:
+				if yes.Value == (name == "skip") { skipped = true }
+			case None:
+			}
+		}
+		next = past(next)
+	}
+	directed{Skipped: skipped, Next: next}
+}
+
+// gathered is what collect found so far, and the named fragments it has been in.
+type gathered { Nodes []node, Visited []string }
+
+// collect adds the fields of the selection at p to found, those of one key as one.
+func collect(v view, p Parser, so mut gathered) {
+	let mut next = bump(p)
+	for peek(next).Text != "}" {
+		if peek(next).Text == "..." {
+			next = bump(next)
+			let name = if peek(next).Kind == "name" && peek(next).Text != "on" { peek(next).Text } else { "" }
+			if name != "" { next = bump(next) } else if peek(next).Text == "on" { next = bump(bump(next)) }
+			let by = directedBy(v, next)
+			next = by.Next
+			if name == "" {
+				if !by.Skipped { collect(v, next, so) }
+				next = past(next)
+			} else if !by.Skipped && !slices.Contains(so.Visited, name) {
+				so.Visited = so.Visited.Append(name)
+				for f in v.fragments { if f.Name == name { collect(v, f.At, so) } }
+			}
+			continue
+		}
+		let key = peek(next).Text
+		let mut name = key
+		next = bump(next)
+		if peek(next).Text == ":" {
+			name = peek(bump(next)).Text
+			next = bump(bump(next))
+		}
+		if peek(next).Text == "(" { next = past(next) }
+		let by = directedBy(v, next)
+		next = by.Next
+		let mut opens = []Parser{}
+		if peek(next).Text == "{" {
+			opens = opens.Append(next)
+			next = past(next)
+		}
+		if by.Skipped { continue }
+		let mut known = false
+		for i in 0..len(so.Nodes) {
+			if so.Nodes[i].Key == key {
+				for o in opens { so.Nodes[i] = node{..so.Nodes[i], Opens: so.Nodes[i].Opens.Append(o)} }
+				known = true
+			}
+		}
+		if !known { so.Nodes = so.Nodes.Append(node{Key: key, Name: name, Opens: opens}) }
+	}
+}
+
+// Fields are the changes m asks for when it is sent with variables. A field that @skip
+// or @include leaves out is none.
+func Fields(m Mutation, variables json.Value) []Field {
+	match m.asks {
+	case known as k:
+		k.Fields
+	case written as w:
+		let mut fields = []Field{}
+		for o in w.Operations {
+			let v = view{variables: variables, defaults: o.Defaults, fragments: w.Fragments}
+			let mut roots = gathered{Nodes: []node{}, Visited: []string{}}
+			collect(v, o.At, &roots)
+			for r in roots.Nodes {
+				if strings.HasPrefix(r.Name, "__") { continue }
+				let mut inner = gathered{Nodes: []node{}, Visited: []string{}}
+				for open in r.Opens { collect(v, open, &inner) }
+				let mut success = []string{}
+				for n in inner.Nodes { if n.Name == "success" { success = success.Append(n.Key) } }
+				fields = fields.Append(Field{Key: r.Key, Success: success})
+			}
+		}
+		fields
+	}
+}
+
+// FieldsAreCollected: the changes asked for, as the server collects them, and the
+// document is sent as it was written.
+test FieldsAreCollected {
+	assert try asked("mutation { a { ...P } } fragment P on X { success }", "{}") == "a:success"
+	assert try asked("mutation { a { success @skip(if: true) } }", "{}") == "a"
+	assert try asked("mutation { a { ... { success } } }", "{}") == "a:success"
+	assert try asked("mutation { a(x: \"{\", y: {z: [1]}) { id } }", "{}") == "a"
+	assert try asked("mutation { b: a { ok: success success: id } }", "{}") == "b:ok"
+	assert try asked("mutation { ...F ...F } fragment F on Mutation { ... on Mutation { a { id { success } } } __typename }", "{}") == "a"
+	assert try asked("mutation { a { id } a { success } }", "{}") == "a:success"
+	assert try asked("mutation($y: Boolean!) { a { success } b @skip(if: $y) { success } }", "{\"y\":true}") == "a:success"
+	assert try asked("mutation($y: Boolean!) { a { success } b @skip(if: $y) { success } }", "{\"y\":false}") == "a:success b:success"
+	assert try asked("mutation($y: Boolean = false, $z: [String!] = [\"$y\"]) { a @include(if: $y) { success } ...F @include(if: $y) }  fragment F on Mutation { c }", "{}") == ""
+	assert try asked("mutation($y: Boolean = false) { a @include(if: $y) { success } }", "{\"y\":true}") == "a:success"
+	assert try asked("mutation { a @tag @skip(if: false) @include(if: false) { success } b @tag(if: true) }", "{}") == "b"
+	assert try asked("mutation { ...F } fragment F on M { a ...G } fragment G on M { b ...F }", "{}") == "a b"
+}
+
+func asked(text string, variables string) string fails InvalidDocument {
+	let sent = json.Decode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, variables) catch {
+	case _:
+		json.Null
+	}
+	match try Parse(text) {
+	case Query:
+		"query"
+	case Mutation as m:
+		let mut said = ""
+		for f in Fields(m, sent) {
+			said = said + if said == "" { "" } else { " " } + f.Key
+			for name in f.Success { said = said + ":" + name }
+		}
+		if MutationText(m) == text { said } else { "sent another text" }
+	}
+}

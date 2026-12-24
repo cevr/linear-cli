@@ -21,8 +21,8 @@ ergo test ergo/memory --seed 42
 | `linear/`                             | The domain: issues, selectors, writes, uploads, settings, and the contracts `Tracker`, `Reader`, `Workflow`, `Writer`, `Uploads`, `Sessions` and `Settings` with their laws |
 | `credential/`                         | The API key: `Token`, and the contract `Credentials` with its laws                                                                                                          |
 | `graphql/`                            | The parser of GraphQL documents                                                                                                                                             |
-| `exchange/`                           | The one way to Linear's API: `Ask` sends a query, `Change` a mutation, with one deadline for each                                                                           |
-| `change/`                             | What became of a change: only `Judge` makes a `Done`, and a command reports from a `Done`                                                                                   |
+| `exchange/`                           | The one way to Linear's API: `Ask` sends a query, `Change` and `Raw` a mutation, with one deadline for each. It judges the answer in private, and only it makes a `Done`    |
+| `claims/`                             | The only words that say a change was made, each from a `Done`                                                                                                               |
 | `answer/`                             | A GraphQL answer, read as compact text while it arrives                                                                                                                     |
 | `dotenv/`                             | The `.env` files of the working directory                                                                                                                                   |
 | `memory/`                             | The domain's contracts over snapshots; `ergo test` runs their laws here                                                                                                     |
@@ -39,8 +39,11 @@ compiler could not do for it.
 
 A command that changes something cannot skip the check of the answer. The network is
 private to `exchange.Line`; a `graphql.Mutation` is no `graphql.Query`, so only
-`exchange.Change` sends one; it gives a `change.Done`, which only `change.Judge` makes, and
-the `Writer` contract returns nothing else. Each command states in `cli/arguments.ergo`
+`exchange.Change` sends one. It gives an `exchange.Done`, or for a document a person wrote an
+`exchange.Told`. Both, the answer and the judge are private to `exchange`, so no other package can
+make one or judge an answer nobody sent, and the `Writer` contract returns nothing else. Only
+`claims.Text` has words like `Created`, and it takes a `Done`; `parity/writes.ts` reads the source
+and fails when another package's text claims a change or opens an exchange of its own. Each command states in `cli/arguments.ergo`
 whether it `Reads` or `Changes`; one that `Reads` runs without a `Writer`.
 `parity/writes.ts` crosses every command that `Changes` with every kind of answer.
 

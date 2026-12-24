@@ -1,0 +1,62 @@
+import io
+import linearport/answer
+import strings
+
+// Told is Linear's answer to a mutation a person wrote, with what it proves. text is
+// what the raw command prints; it has one reader, Tell, so no command can print the
+// answer and drop the verdict, or the other way round.
+type Told { text Option[[]string], fields string, end verdict }
+
+// Tell prints Linear's answer, whatever it says, then what became of each change the
+// document asked for, and fails unless the answer proves them all.
+func Tell(t Told) fails Refused | Unknown needs io.Stdout | io.Stderr {
+	match t.text {
+	case Some[[]string] as text:
+		for piece in text.Value { io.Stdout.Print(piece) }
+		io.Stdout.Println("")
+	case None:
+	}
+	if t.fields != "" { io.Stderr.Eprintln("Changes: " + t.fields) }
+	match t.end {
+	case denied as d:
+		return Refused{Message: d.Message}
+	case open as u:
+		return unknown(u.Message)
+	case proved:
+	}
+}
+
+// answerText is the data of a plain success, as the original prints it, and the whole
+// answer of any other, of which the original prints nothing.
+func answerText(r reply) Option[[]string] {
+	if r.Trouble != None { return answer.Whole(r.Answer) }
+	match answer.Get(r.Answer, "data") {
+	case Some[answer.Data] as d:
+		Some[[]string]{Value: answer.Pieces(d.Value)}
+	case None:
+		None
+	}
+}
+
+// listed names what became of each change, or nothing when a plain success said it all.
+func listed(fields []field, end verdict) string {
+	if len(fields) == 0 { return "none, @skip or @include left every field out" }
+	let mut parts = []string{}
+	let mut worth = end != proved
+	for f in fields {
+		let mut word = match f.Shown {
+		case made:
+			"made"
+		case refused:
+			"refused"
+		case unsaid:
+			"unknown"
+		}
+		if !f.Asked {
+			word = word + " (its success was not asked for)"
+			worth = true
+		}
+		parts = parts.Append(f.Key + " " + word)
+	}
+	if worth { strings.Join(parts, "; ") } else { "" }
+}

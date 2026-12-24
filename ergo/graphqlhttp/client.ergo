@@ -12,7 +12,10 @@ func New(line exchange.Line) Client { Client{line: line} }
 
 // asked gives the data of the query of one selection.
 func asked(c Client, selection string) answer.Data fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
-	try exchange.Ask(c.line, graphql.Select(selection), exchange.NoVariables())
+	try exchange.Ask(c.line, graphql.Select(selection), exchange.NoVariables()) catch {
+	case exchange.Refused as e:
+		return try linear.Refusal[answer.Data](e.Message)
+	}
 }
 
 func readAs[T wire](data answer.Data, what string) T fails linear.ApiError needs wired[T] {
@@ -89,7 +92,11 @@ func Viewer(c Client) linear.Viewer fails linear.ApiError | linear.AuthError | c
 
 // Verify reads the viewer with a token a person gave, not the stored one.
 func Verify(c Client, token credential.Token) linear.Viewer fails linear.ApiError | linear.AuthError {
-	viewerOf(try readAs[ViewerData](try exchange.AskWith(c.line, token, graphql.Select(viewerSelection), exchange.NoVariables()), "viewer"))
+	let data = exchange.AskWith(c.line, token, graphql.Select(viewerSelection), exchange.NoVariables()) catch {
+	case exchange.Refused as e:
+		return try linear.Refusal[linear.Viewer](e.Message)
+	}
+	viewerOf(try readAs[ViewerData](data, "viewer"))
 }
 
 func viewerOf(data ViewerData) linear.Viewer {
