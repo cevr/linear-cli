@@ -149,7 +149,7 @@ for (const [tool, linear] of installs) {
   const v = await run(linear, ["--version"], env, work);
   must(v.code === 0 && v.err === "" && v.out === `linear v${version}\n`, `${tool}: --version`, v);
   const help = await run(linear, ["--help"], env, work);
-  must(help.code === 0 && help.out.includes("Commands:"), `${tool}: --help`, help);
+  must(help.code === 0 && help.out.includes("SUBCOMMANDS"), `${tool}: --help`, help);
   const got = await run(linear, caseArgs, env, work);
   must(
     got.out === expected.out && got.err === expected.err && got.code === expected.code,
