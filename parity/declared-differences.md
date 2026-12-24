@@ -2,8 +2,9 @@
 
 These are the plan's approved limits, not automatic exclusions of failing cases.
 
-- Help text and usage-error layout use Ergo std `flag`; failure status remains 1.
-- Effect CLI `--wizard`, `--completions`, and `--log-level` are not ported.
+- Effect CLI `--wizard`, `--completions`, and `--log-level` are not ported, so help
+  has no lines for them and its global flags stand closer together. All other help
+  and usage-error text is the original's.
 - Text after `Invalid GraphQL document: ` is the port parser's diagnostic.
 - JSON escapes U+2028 and U+2029. Record keys otherwise retain construction order.
 - Human table width is measured in UTF-16 units, matching JavaScript.
@@ -62,8 +63,6 @@ Prompts and auth (L5):
   untrimmed key and saves it trimmed). An empty key is
   `Invalid input: API key cannot be empty`. The key is saved only after Linear
   accepts it, 0600, as the original does. The parity entry never starts `open`.
-- `auth` reads the bare argv `auth` before the command tree: std flag has no
-  command that both runs and has subcommands (neutral gap in the pilot's notes).
 
 Config files (L6):
 

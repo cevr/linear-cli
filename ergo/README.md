@@ -65,14 +65,15 @@ permission changes. Installed-command linking remains the owner's action.
 from `ERGO` (or PATH). The offline gate runs the production binary only for the
 origin-free `--version` check.
 
-`cli/arguments.ergo` declares one std flag command tree. Aliases are declarations
-(`WithAlias`), not argv rewrites. Repeated handles preserve all occurrences and
-presence; the leaf's Build refuses more than one occurrence before a service can
-run. This retains singleton semantics rather than accepting std scalar last-wins.
-Absent priority is an empty occurrence list, not an integer sentinel. Std help
-labels these handles repeated; the CLI's singleton check remains stricter.
+`cli/arguments.ergo` declares the command tree: each command's text, arguments,
+flags and examples. Package `commandline` reads a command line against it and
+prints its help, with the original's rules and texts: flags at any place,
+`--no-x`, short clusters, near-miss suggestions, and the selected command's help
+before a usage error. A flag given twice is refused, not taken last. Std `flag`
+has other rules and texts, so it is not used.
 
 Effect service tags and layers are replaced by operation types and contexts;
 runtime schema classes by checked records and derived codecs; tagged errors by
 typed failures and a total catch. The SDK's lazy object fetches are not copied:
-each read selects only its needed fields. No performance claim is made.
+each read selects only its needed fields. `measure.sh` measures both programs and
+writes `MEASUREMENTS.md`.

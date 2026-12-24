@@ -24,8 +24,13 @@ import { checkRootLookups } from "./lookup-property";
 import { q99Equal } from "./owner-exceptions";
 import { refusal } from "./upload-property";
 import { frozen } from "./frozen";
+import { original } from "./original";
+import { usageCases, originalError, originalText } from "./usage";
 
 const root = resolve(import.meta.dir, "..");
+// --live runs the original beside the port on every case and compares the two
+// runs; without it the port is compared with the original's recorded runs.
+const live = process.argv.includes("--live");
 // One owned scratch per pilot step; the default is the original pilot folder.
 const scratch = process.env.LINEAR_PARITY_SCRATCH ?? "/tmp/opencode/linear-port";
 const candidate = process.argv.find((x) => x.startsWith("--binary="))?.slice("--binary=".length);
@@ -40,7 +45,9 @@ const phase = phaseArg ? Number(phaseArg.split("=")[1]) : 6;
 const caseArg = process.argv.find((x) => x.startsWith("--case="))?.split("=")[1];
 const seeds = process.argv.find((x) => x.startsWith("--seed="))?.split("=")[1];
 const property = process.argv.find((x) => x.startsWith("--property="))?.split("=")[1];
-let all = seeds ? generatedCases(Number(seeds)) : cases;
+const usage = process.argv.includes("--usage");
+if (usage && !live) throw new Error("--usage has no records; run it with --live");
+let all = usage ? usageCases : seeds ? generatedCases(Number(seeds)) : cases;
 const regressions = process.argv.find((arg) => arg.startsWith("--regressions="))?.slice(14);
 if (regressions === "L0") await checkRootLookups(Number(seeds ?? 42));
 if (regressions) all = regressionCases(regressions, Number(seeds ?? 42));
@@ -51,8 +58,9 @@ if (!selected.length) throw new Error("No parity cases selected");
 await mkdir(scratch, { recursive: true });
 // The property and regression cases compare with the TypeScript CLI's recorded
 // outputs (parity/frozen); the fixed cases with parity/cases.
+const originalDir = live ? original(scratch) : undefined;
 const records =
-  property || regressions
+  !live && (property || regressions)
     ? frozen(
         property ? "property" : `regressions-${regressions}`,
         property ?? seeds ?? 42,
@@ -100,6 +108,20 @@ function caseEnv(c: Case): string {
   return `${lines.join("\n")}\n`;
 }
 
+// expectedOf is the original's run as the port should give it.
+function expectedOf(r: Result): Result {
+  return { ...r, out: originalText(r.out), err: originalError(r.err) };
+}
+
+// declaredDetail names a refusal whose detail after the prefix is the port's own
+// (declared-differences.md). Its prefix, status and effects stay the original's.
+const ownDetail = ["Invalid input: Invalid GraphQL document: ", "File Error: "];
+function declaredDetail(expected: Result, actual: Result): boolean {
+  return ownDetail.some((prefix) =>
+    [expected, actual].every((r) => r.err.startsWith(prefix) && r.err.length > prefix.length + 1),
+  );
+}
+
 type Result = { out: string; err: string; status: number; files: unknown[]; mutations: unknown[] };
 function confirmNoOwnedProcesses(pid: number | undefined, name: string) {
   // Inspect only process identity fields, never another session's arguments.
@@ -137,10 +159,10 @@ function processArgs(command: string, args: string[], c: Case) {
   const rawArgs = args.map(
     (arg, i) => c.argvBytes![i - (args.length - c.args.length)] ?? Buffer.from(arg).toString("hex"),
   );
-  return { command: "python3", args: [join(root, "parity/argv.py"), command, ...rawArgs] };
+  return { command: "perl", args: [join(root, "parity/argv.pl"), command, ...rawArgs] };
 }
 
-async function run(c: Case): Promise<Result> {
+async function run(c: Case, from?: string): Promise<Result> {
   const w = world(c.seed ?? 1);
   if (c.scenario === "empty") {
     w.teams.length = 0;
@@ -193,7 +215,7 @@ async function run(c: Case): Promise<Result> {
   };
   if (!c.noToken) env.LINEAR_API_KEY = c.badEnvToken ? "wrong-fixture-token" : "pilot-test-token";
   if (env.HOME !== dir) throw new Error("runner-uses-owner-home survived");
-  const command = shim ?? candidate ?? join(root, "bin/linear-ergo-parity");
+  const command = from ?? shim ?? candidate ?? join(root, "bin/linear-ergo-parity");
   let out = "",
     err = "";
   const launch = processArgs(command, c.args, c);
@@ -242,10 +264,11 @@ async function run(c: Case): Promise<Result> {
     });
     if (overflow) throw new Error(`${c.name}: child output exceeded cap`);
     if (fake.storageHeaders.some(Boolean)) throw new Error(`${c.name}: credential reached storage`);
-    if (c.args.includes("--dry-run") && fake.mutations.length)
+    if (!usage && c.args.includes("--dry-run") && fake.mutations.length)
       throw new Error(`${c.name}: dry-run-sends-mutation survived`);
     if (
       status === 0 &&
+      !usage &&
       c.args[0] === "issue" &&
       c.args[1] === "create" &&
       !c.args.includes("--dry-run")
@@ -256,6 +279,7 @@ async function run(c: Case): Promise<Result> {
     }
     if (
       status === 0 &&
+      !usage &&
       c.args[0] === "issue" &&
       c.args[1] === "comment" &&
       !c.args.includes("--dry-run") &&
@@ -282,6 +306,8 @@ async function run(c: Case): Promise<Result> {
   }
 }
 
+let differences = 0;
+let details = 0;
 for (const c of selected) {
   const actual = await run(c);
   // A broken fake must not silently become an all-failure golden corpus.
@@ -315,7 +341,7 @@ for (const c of selected) {
   // view and create --interactive with no terminal: the original quit as an
   // interrupt (130); the port refuses with status 1 (declared).
   const wantedStatus = c.expectedStatus ?? (failures.has(c.name) ? 1 : 0);
-  if (!regressions && actual.status !== wantedStatus)
+  if (!usage && !regressions && actual.status !== wantedStatus)
     throw new Error(
       `${c.name}: expected exit ${wantedStatus}, got ${actual.status}: ${actual.err}`,
     );
@@ -328,14 +354,29 @@ for (const c of selected) {
       console.error(JSON.stringify({ args: c.args, refused, actual }, null, 2));
       throw new Error(`${c.name}: q101 refusal mismatch`);
     }
-  } else if (property || regressions) {
-    const reference = records!.get<Result>(c.name);
+  } else if (usage || property || regressions) {
+    const reference = expectedOf(live ? await run(c, originalDir) : records!.get<Result>(c.name));
     if (process.argv.includes("--trace"))
       console.log(JSON.stringify({ name: c.name, args: c.args, reference, actual }));
-    if (reference.status !== wantedStatus)
+    if (!usage && reference.status !== wantedStatus)
       throw new Error(
         `${c.name}: TS control expected ${wantedStatus}, got ${reference.status}: ${reference.err}`,
       );
+    if (usage && declaredDetail(reference, actual)) {
+      details++;
+      reference.err = actual.err;
+    }
+    if (usage && JSON.stringify(reference) !== JSON.stringify(actual)) {
+      // Every difference is told, then the run fails.
+      differences++;
+      console.error(`differs ${c.name}: linear ${JSON.stringify(c.args)}`);
+      for (const key of ["status", "out", "err", "files", "mutations"] as const)
+        if (JSON.stringify(reference[key]) !== JSON.stringify(actual[key]))
+          console.error(
+            `  ${key}\n    original ${JSON.stringify(reference[key])}\n    port     ${JSON.stringify(actual[key])}`,
+          );
+      continue;
+    }
     if (JSON.stringify(reference) !== JSON.stringify(actual)) {
       console.error(
         JSON.stringify(
@@ -366,26 +407,14 @@ for (const c of selected) {
         `${c.name}: portable case inputs drifted; the corpus no longer matches the recorded case`,
       );
     }
-    const expected = {
+    const recorded = {
       out: await readFile(join(path, "expected.out"), "utf8"),
       err: await readFile(join(path, "expected.err"), "utf8"),
       status: Number(await readFile(join(path, "expected.status"), "utf8")),
       files: JSON.parse(await readFile(join(path, "expected.files"), "utf8")),
       mutations: JSON.parse(await readFile(join(path, "expected.mutations"), "utf8")),
     };
-    // Only the one declared usage-layout case compares its semantic diagnostic
-    // instead of Effect CLI's help bytes. Domain failure lines stay byte exact.
-    if (c.name === "repeated-flag") {
-      const reason = 'Invalid value for flag --limit: "2 occurrences". Expected: at most 1 value';
-      if (
-        actual.status !== 1 ||
-        !actual.err.includes(reason) ||
-        !actual.out.includes("linear issue list")
-      )
-        throw new Error("repeated-flag: usage error lost its command, reason or exit status");
-      expected.out = actual.out;
-      expected.err = actual.err;
-    }
+    const expected = expectedOf(live ? await run(c, originalDir) : recorded);
     if (c.name === "graphql-invalid") {
       const prefix = "Invalid input: Invalid GraphQL document: ";
       if (!actual.err.startsWith(prefix) || actual.err.length <= prefix.length + 1)
@@ -415,5 +444,7 @@ for (const c of selected) {
   }
   console.log(`ok ${c.name}`);
 }
+if (differences) throw new Error(`${differences} of ${selected.length} cases differ`);
 records?.done();
-console.log(`EXIT: 0 (${selected.length} cases)`);
+if (details) console.log(`${details} refusals compared up to their declared own detail`);
+console.log(`EXIT: 0 (${selected.length} cases${live ? ", against the running original" : ""})`);

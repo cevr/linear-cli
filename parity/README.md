@@ -41,6 +41,23 @@ The offline runner uses Node process and filesystem APIs and async functions.
 Dynamic GraphQL resolver inputs and caught OS errors are the two explicit `any`
 boundaries. The fake's public schema validates incoming GraphQL documents.
 
+# Live original
+
+```sh
+bun parity/run.ts --live                        # any suite, against the running original
+bun parity/run.ts --live --regressions=L3 --seed=42
+bun parity/run.ts --live --usage                # help, hints, refusals and every flag form
+```
+
+`--live` runs the TypeScript CLI beside the port on every case and compares the
+two runs instead of the records. `original.ts` unpacks its last commit from this
+repository's history into the scratch folder, installs its locked packages (the
+one step that uses the public registry) and compiles it as v0.6.0's install did.
+`original-preload.ts` sends its two production hosts to the fake and refuses any
+other. The usage cases have no records, so they need `--live`. They normalize only
+the version number and the three global flags the port does not have, and compare
+the declared own diagnostics (GraphQL syntax, `File Error:`) up to their prefix.
+
 # Native read property (L2)
 
 `bun parity/run.ts --phase=2 --property=1000` runs twelve deterministic worlds
@@ -52,8 +69,7 @@ relation counts, titles, limits and read flags. The pinned public schema makes
 issue state and team non-null; absent state/team cannot be valid HTTP fixture
 worlds, so this property does not claim those cases.
 
-The repeated-flag case uses the approved usage-layout difference only: it checks
-the command name, diagnostic reason and exit 1. Domain failure lines remain byte
+Domain failure lines remain byte
 equal except for the explicit q99 owner exceptions below. No blanket stderr or
 JSON normalization is enabled.
 
@@ -100,8 +116,8 @@ overrides and the SDK's first `": {"` cut. It also runs the raw-query brace
 repro and the fixture membership property (HTTP 200, error statusCode 400).
 
 `bun parity/run.ts --regressions=LUTF8 --seed=42 --trace` passes exact invalid
-UTF-8 argv bytes via the POSIX `parity/argv.py` execve adapter, then compares
-titles, comment bodies and upload URLs with the recorded reference. Python is a
+UTF-8 argv bytes via the POSIX `parity/argv.pl` exec adapter, then compares
+titles, comment bodies and upload URLs with the recorded reference. Perl is a
 test adapter only; the product decoder is `ergo/cli/argv.ergo`. A failed
 comparison prints the raw hex bytes and replay command. No real network or
 token is used.
