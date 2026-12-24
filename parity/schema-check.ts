@@ -3,7 +3,7 @@
 // schema of the SDK release in schema-pin.json. This check holds those bytes
 // to the digest in schema-result.json, and proves the schema refuses a field
 // it does not have. `--fetch` downloads the pinned file again and records it.
-import { buildSchema, parse, validate } from "graphql";
+import { buildSchema, getNamedType, isObjectType, parse, validate } from "graphql";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -34,6 +34,19 @@ if (process.argv.includes("--fetch")) {
   if (recorded !== sha256)
     throw new Error(`schema.graphql drifted: ${sha256}, recorded ${recorded}`);
 }
+// The port asks every mutation for "success" but those its own list names.
+const bare = Object.values(schema.getMutationType()!.getFields())
+  .filter((field) => {
+    const type = getNamedType(field.type);
+    return !isObjectType(type) || !("success" in type.getFields());
+  })
+  .map((field) => field.name)
+  .toSorted();
+const source = await readFile(join(import.meta.dir, "../ergo/graphql/success.ergo"), "utf8");
+const listed = /let withoutSuccess = \[\]string\{([^}]*)\}/.exec(source)?.[1] ?? "";
+const named = [...listed.matchAll(/"(\w+)"/g)].map((m) => m[1]!).toSorted();
+if (named.join() !== bare.join())
+  throw new Error(`withoutSuccess is ${named.join(", ")}; the schema says ${bare.join(", ")}`);
 console.log(
   `schema ${pin.sdk} at ${pin.commit.slice(0, 12)}: digest held; negative control killed`,
 );
