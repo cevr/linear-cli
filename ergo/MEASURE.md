@@ -4,20 +4,22 @@ Written by `ergo/measure.sh`. Do not edit it.
 
 |                                                | Command                                                                                                                                                       |    Original, run by Bun | Original, compiled by Bun |          Ergo, Go route |          Ergo, native |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------: | ------------------------: | ----------------------: | --------------------: |
-| Size, bytes                                    | `stat -f %z $P`; run by Bun: `find "$(realpath "$(which bun)")" $O/src $O/node_modules -type f -print0 \| xargs -0 stat -f %z \| awk '{s+=$1} END {print s}'` |             185,024,477 |                91,752,290 |               8,990,562 |             4,771,330 |
-| Start: wall time, ms                           | `/usr/bin/time -l $P --version`                                                                                                                               |           154.9 (145.1) |               54.3 (51.7) |               8.7 (7.9) |             4.9 (4.2) |
-| Start: peak memory, bytes                      | `/usr/bin/time -l $P --version`                                                                                                                               | 93,200,384 (91,471,872) |   43,229,184 (43,008,000) | 12,017,664 (11,878,400) | 3,588,096 (3,588,096) |
-| Start, whole help: wall time, ms               | `/usr/bin/time -l $P --help`                                                                                                                                  |           153.4 (147.7) |               54.1 (52.8) |               8.8 (8.0) |             4.8 (4.4) |
-| Start, whole help: peak memory, bytes          | `/usr/bin/time -l $P --help`                                                                                                                                  | 93,839,360 (91,324,416) |   43,941,888 (43,843,584) | 12,034,048 (11,878,400) | 3,637,248 (3,637,248) |
-| List issues: wall time, ms                     | `/usr/bin/time -l $P issue list --json`                                                                                                                       |           163.9 (151.8) |               59.1 (56.4) |               9.9 (8.9) |             6.1 (5.2) |
-| List issues: peak memory, bytes                | `/usr/bin/time -l $P issue list --json`                                                                                                                       | 95,330,304 (93,683,712) |   45,867,008 (44,122,112) | 13,688,832 (13,615,104) | 4,849,664 (4,849,664) |
-| One issue with all details: wall time, ms      | `/usr/bin/time -l $P issue view ENG-123 --comments --children --relations --json`                                                                             |           163.8 (145.6) |               62.2 (57.6) |              11.1 (9.7) |             7.7 (6.4) |
-| One issue with all details: peak memory, bytes | `/usr/bin/time -l $P issue view ENG-123 --comments --children --relations --json`                                                                             | 96,026,624 (94,060,544) |   46,612,480 (46,317,568) | 14,499,840 (14,270,464) | 5,144,576 (5,144,576) |
-| Source lines, without tests                    | `git archive b3c0466 src \| tar -xOf - \| wc -l`; Ergo: `find ergo -name '*.ergo' ! -name '*_test.ergo' ! -path '*/linear-parity/*' \| xargs cat \| wc -l`    |                   2,367 |                     2,367 |                   4,648 |                 4,648 |
+| Size, bytes                                    | `stat -f %z $P`; run by Bun: `find "$(realpath "$(which bun)")" $O/src $O/node_modules -type f -print0 \| xargs -0 stat -f %z \| awk '{s+=$1} END {print s}'` |             185,024,477 |                91,752,290 |               8,991,170 |             4,754,818 |
+| Start: wall time, ms                           | `/usr/bin/time -l $P --version`                                                                                                                               |           144.4 (134.3) |               51.6 (49.7) |               8.5 (7.6) |             4.6 (4.1) |
+| Start: peak memory, bytes                      | `/usr/bin/time -l $P --version`                                                                                                                               | 92,463,104 (88,801,280) |   43,122,688 (42,991,616) | 12,091,392 (11,911,168) | 3,653,632 (3,653,632) |
+| Start, whole help: wall time, ms               | `/usr/bin/time -l $P --help`                                                                                                                                  |           136.1 (132.1) |               50.8 (49.6) |               8.6 (8.1) |             4.6 (4.1) |
+| Start, whole help: peak memory, bytes          | `/usr/bin/time -l $P --help`                                                                                                                                  | 93,347,840 (91,996,160) |   43,876,352 (43,827,200) | 12,066,816 (11,927,552) | 3,702,784 (3,702,784) |
+| List issues: wall time, ms                     | `/usr/bin/time -l $P issue list --json`                                                                                                                       |           144.7 (138.5) |               56.1 (54.2) |               9.7 (9.4) |             5.6 (5.1) |
+| List issues: peak memory, bytes                | `/usr/bin/time -l $P issue list --json`                                                                                                                       | 95,199,232 (92,766,208) |   45,842,432 (45,744,128) | 13,598,720 (13,533,184) | 4,915,200 (4,915,200) |
+| One issue with all details: wall time, ms      | `/usr/bin/time -l $P issue view ENG-123 --comments --children --relations --json`                                                                             |           146.2 (143.2) |               59.0 (57.3) |             10.9 (10.3) |             7.6 (7.1) |
+| One issue with all details: peak memory, bytes | `/usr/bin/time -l $P issue view ENG-123 --comments --children --relations --json`                                                                             | 95,477,760 (92,307,456) |   46,710,784 (46,252,032) | 14,516,224 (14,188,544) | 5,160,960 (5,160,960) |
+| Source lines, without tests                    | `git archive b3c0466 src \| tar -xOf - \| wc -l`; Ergo: `find ergo -name '*.ergo' ! -name '*_test.ergo' ! -path '*/linear-parity/*' \| xargs cat \| wc -l`    |                   2,367 |                     2,367 |                   4,840 |                 4,840 |
 | Dependencies declared                          | `git show b3c0466:package.json \| jq '.dependencies \| length'`; Ergo: `grep -c require ergo/ergo.mod`                                                        |                       4 |                         4 |                       0 |                     0 |
 | Packages installed for them                    | `cd $O && bun pm ls --all \| grep -c '@[0-9]'`                                                                                                                |                      10 |                        10 |                       0 |                     0 |
 
-The Go route is what ships. The native image waits on GAPS.md 5.
+The Go route is what ships. The native column is `linear` too,
+but only for the commands that ask nothing of Linear: its http has no TLS, no deadline and no proxy
+(GAPS.md 1, 5, 7 and 12).
 
 - `$P` is the column's program and `$O` the original's folder, both made by
   `bun parity/original.ts SCRATCH` and `bun scripts/build.ts`.
@@ -28,7 +30,7 @@ The Go route is what ships. The native image waits on GAPS.md 5.
   take turns, each through `/usr/bin/time -l`, whose own start is in every time.
 - The two issue reads use the parity entry on both Ergo routes. They get the same data from a fake
   Linear on this machine, so no network time is in them, and all four programs print the same bytes.
-- Machine: Apple M4 Pro, macOS 27.0.1 (Darwin 27.0.0, arm64), Bun 1.4.4, Ergo a866168bdf.
+- Machine: Apple M4 Pro, macOS 27.0.1 (Darwin 27.0.0, arm64), Bun 1.4.4, Ergo 5b4af7e2ab.
 
 ## A 50 MB answer
 
@@ -43,8 +45,8 @@ advantage holds for small answers only, until `json.DecodeStream` reads a long s
 | 50 MB answer                  | Port, peak | Original, peak | Port, time | Original, time |
 | ----------------------------- | ---------- | -------------- | ---------- | -------------- |
 | `api graphql`, one string     | 98 MB      | 149 MB         | 0.07 s     | 0.09 s         |
-| `api graphql`, 609,756 rows   | 115 MB     | 252 MB         | 0.16 s     | 0.13 s         |
-| `issue view`, one description | 249 MB     | 151 MB         | 0.17 s     | 0.13 s         |
+| `api graphql`, 609,756 rows   | 115 MB     | 251 MB         | 0.15 s     | 0.13 s         |
+| `issue view`, one description | 249 MB     | 201 MB         | 0.17 s     | 0.14 s         |
 
 ## Agreement with the original
 
@@ -70,5 +72,5 @@ the original (`b3c0466`) and the port run side by side (`bun parity/agree.ts`). 
 - an owner-approved text (q99) (5): `view-interactive-no-terminal`, `start-interactive-no-terminal`, `create-interactive-no-terminal`, `config-malformed`, `config-invalid-type`
 - macOS names another step for an unreadable query file (1): `regression-L3-file-7`
 - an upload URL with user information or a port is refused (q101) (3): `regression-L4-upload-36`, `regression-L4-upload-37`, `regression-L4-upload-39`
-- a change nobody can vouch for is said to be unknown (3): `regression-L7-answer-null-data-mutation`, `regression-L7-answer-no-data-mutation`, `regression-L7-answer-data-500-mutation`
+- a raw mutation prints Linear's answer and what became of each change (3): `regression-L7-answer-null-data-mutation`, `regression-L7-answer-no-data-mutation`, `regression-L7-answer-data-500-mutation`
 - the version number (20): `usage-3`, `usage-4`, `usage-6`, `usage-23`, `usage-32`, `usage-41`, `usage-50`, `usage-59`, `usage-68`, `usage-77`, `usage-96`, `usage-115`, `usage-134`, `usage-237`, `usage-290`, `usage-321`, `usage-416`, `usage-453`, `usage-507`, `usage-550`
