@@ -1,5 +1,20 @@
 # @cvr/linear
 
+## 0.8.0
+
+### Minor Changes
+
+- [`5cc9ae7`](https://github.com/cevr/linear-cli/commit/5cc9ae73ee7e3fbffe658e07fba40d7d0c2c97f5) Thanks [@cevr](https://github.com/cevr)! - Help and usage errors are the 0.6.0 ones again: `linear` alone prints its help, a group alone prints a hint, `--no-<flag>` turns a flag off, and a misspelled command or flag gets a suggestion.
+
+- [`431018d`](https://github.com/cevr/linear-cli/commit/431018dacb462b5ef21a01abd67dec3b3b9dc6f1) Thanks [@cevr](https://github.com/cevr)! - A change is told as made only when Linear's answer proves it. Before, `issue start` said `Started` even when Linear answered `success: false`.
+
+  - When Linear refuses a change, the command exits 1 and says so.
+  - When nobody can say what became of a change (no answer, half an answer, a server error), the command exits 1 and says that the change may or may not have been made and that it was not retried.
+  - `api graphql` always prints Linear's answer to a mutation. It exits 1 when a change was refused or may not have been made, and names what became of each one. A change whose `success` the document does not ask for is never called made: the command says that its outcome is not judged.
+  - `linear auth` opens the browser without `LINEAR_API_KEY` in its environment.
+  - A request that gets no answer ends after 120 seconds.
+  - `LINEAR_API_KEY` is read from `.env` files in the working directory again.
+
 ## 0.7.0
 
 ### Minor Changes
