@@ -3,18 +3,19 @@
 What the Ergo compiler could not do for this program, or said wrongly, at the pin in
 `ergo-toolchain.json` (darwin/arm64). The port has no `import go`, no `go.Foreign` and no `extern`.
 
-| Where                                                    | Gap                                                                                                                                             |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cmd/linear/main.ergo:61`                                | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                        |
-| `cli/issue.ergo:93`                                      | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                                               |
-| `graphqlhttp/issue.ergo:61`                              | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value`                          |
-| `exchange/exchange.ergo:61`, `uploadhttp/upload.ergo:43` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                              |
-| `uploadhttp/upload.ergo:35`                              | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform |
-| `exchange/exchange.ergo:75`                              | 6. The native compiler cannot infer `option.GetOr` over a prelude `Option`; the port uses the method                                            |
-| `cmd/linear/main.ergo:42`                                | 7. The native `http` client ignores `HTTP_PROXY` and `HTTPS_PROXY`, which the original and the Go route follow                                  |
-| `exchange/exchange.ergo:49`                              | 8. Std `http` gives a name that does not resolve as `Transport`, the cause of an exchange that broke; only its text says that nothing was sent  |
-| `exchange/exchange.ergo:67`, `uploadhttp/upload.ergo:42` | 9. Std `http` takes three time limits from a client, checks them and never uses them, so a silent server holds a program for ever               |
-| `exchange/exchange.ergo:34`, `uploadhttp/upload.ergo:26` | 10. The Go route cannot build a `timeout.After` whose body gives an `http.Response`                                                             |
+| Where                                                    | Gap                                                                                                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cmd/linear/main.ergo:61`                                | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                          |
+| `cli/issue.ergo:93`                                      | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                                                 |
+| `graphqlhttp/issue.ergo:61`                              | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value`                            |
+| `exchange/exchange.ergo:61`, `uploadhttp/upload.ergo:43` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                                |
+| `uploadhttp/upload.ergo:35`                              | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform   |
+| `exchange/exchange.ergo:75`                              | 6. The native compiler cannot infer `option.GetOr` over a prelude `Option`; the port uses the method                                              |
+| `cmd/linear/main.ergo:42`                                | 7. The native `http` client ignores `HTTP_PROXY` and `HTTPS_PROXY`, which the original and the Go route follow                                    |
+| `exchange/exchange.ergo:49`                              | 8. Std `http` gives a name that does not resolve as `Transport`, the cause of an exchange that broke; only its text says that nothing was sent    |
+| `exchange/exchange.ergo:67`, `uploadhttp/upload.ergo:42` | 9. Std `http` takes three time limits from a client, checks them and never uses them, so a silent server holds a program for ever                 |
+| `exchange/exchange.ergo:34`, `uploadhttp/upload.ergo:26` | 10. The Go route cannot build a `timeout.After` whose body gives an `http.Response`                                                               |
+| `graphqlhttp/client.ergo:18`                             | 11. Std `json` decodes a long string from a stream in quadratic time, so an answer that is decoded is held twice: once as text, once as its value |
 
 ## 1. Native darwin link: `_setrlimit`
 
@@ -326,5 +327,67 @@ func main() needs Ambient {
 		return
 	}
 	out.Println("\(said.Status)")
+}
+```
+
+## 11. `json.DecodeStream` is quadratic in the length of a string
+
+`json.Decode` wants the whole text as one string, so the port joins the parts of an answer it kept
+and holds the text and the decoded value at once. `json.DecodeStream` over the parts needs no such
+copy, but it takes four times as long for a string twice as long: with it, `issue view` of a 50 MB
+description took 11.4 s and 449 MB instead of 0.2 s and 249 MB, against 0.1 s and 150 to 200 MB for
+the original. So `issue view` uses `json.Decode`. `api graphql` decodes nothing and is not affected.
+
+```
+3200 KiB: Decode 2.085458ms, DecodeStream 55.279625ms
+6400 KiB: Decode 4.355666ms, DecodeStream 191.612125ms
+12800 KiB: Decode 7.595167ms, DecodeStream 744.843166ms
+25600 KiB: Decode 15.597666ms, DecodeStream 2.929767875s
+```
+
+```ergo
+import io
+import json
+import strings
+import sync
+import time
+
+type Doc { A string }
+type pieces { left sync.Ref[int] } implements io.Source
+
+func Read(p pieces) Option[string] fails io.ReadFailed {
+	let left = p.left.Get()
+	p.left.Set(left - 1)
+	if left == 1 { return Some[string]{Value: "\"}"} }
+	if left < 1 { return None }
+	Some[string]{Value: strings.Repeat("x", 65536)}
+}
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let clock = time.NewHost()
+	for n in []int{50, 100, 200, 400} {
+		let text = "{\"a\":\"" + strings.Repeat("x", 65536 * n) + "\"}"
+		let start = clock.Now()
+		let _ = json.Decode(json.Codec[Doc]{MaxBytes: 0, MaxDepth: 0}, text) catch {
+		case _:
+			return
+		}
+		let middle = clock.Now()
+		let src = pieces{left: sync.NewRef[int](n + 1)}
+		let _ = json.DecodeStream(json.Codec[Doc]{MaxBytes: 0, MaxDepth: 0}, first{rest: src, begun: sync.NewRef[bool](false)}) catch {
+		case _:
+			return
+		}
+		out.Println("\(n * 64) KiB: Decode \(middle.Sub(start)), DecodeStream \(clock.Now().Sub(middle))")
+	}
+}
+
+type first { rest pieces, begun sync.Ref[bool] } implements io.Source
+
+func Read(f first) Option[string] fails io.ReadFailed {
+	if f.begun.Get() { return try f.rest.Read() }
+	f.begun.Set(true)
+	Some[string]{Value: "{\"a\":\""}
 }
 ```

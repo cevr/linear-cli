@@ -106,7 +106,8 @@ func issueRead(command string, v commandline.Values) fails os.Exit | linear.Inva
 	if commandline.Enabled(v, asJson) {
 		let mut rows = []WireDetails{}
 		for d in details { rows = rows.Append(wireDetails(d)) }
-		io.Stdout.Println(json.Encode(json.Codec[[]WireDetails]{MaxBytes: 0, MaxDepth: 0}, rows))
+		io.Stdout.Print(json.Encode(json.Codec[[]WireDetails]{MaxBytes: 0, MaxDepth: 0}, rows))
+		io.Stdout.Println("")
 		return
 	}
 	for d in details { renderDetails(d) }
