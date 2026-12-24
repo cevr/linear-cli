@@ -1,0 +1,71 @@
+import json
+import strings
+
+func scanned(text string, cuts []uint8) Answer fails Malformed {
+	let mut s = NewScan()
+	let mut rest = text
+	for c in cuts {
+		let n = int(c) % 7
+		if n < len(rest) {
+			Read(&s, rest[:n])
+			rest = rest[n:]
+		}
+	}
+	Read(&s, rest)
+	try End(&s)
+}
+
+func written(v json.Value) string { json.Encode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, v) }
+
+func same(text string, cuts []uint8) bool {
+	let want Option[string] = Some[string]{Value: written(json.Decode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, text) catch {
+	case _:
+		return !accepted("{\"data\":"+text+"}", cuts)
+	})}
+	let got = scanned("{ \"da\\u0074a\" : "+text+"\n, \"errors\":null}", cuts) catch {
+	case Malformed:
+		return false
+	}
+	match Get(got, "data") {
+	case Some[Data] as d:
+		want == Some[string]{Value: Text(d.Value)}
+	case None:
+		false
+	}
+}
+
+func accepted(text string, cuts []uint8) bool {
+	let _ = scanned(text, cuts) catch {
+	case Malformed:
+		return false
+	}
+	true
+}
+
+// ScanIsTheCodec: wherever the parts of a text are cut, the scan gives what json
+// decodes and encodes again, and refuses what json refuses. The value is drawn from
+// pieces of JSON, so most texts hold a value and many break a rule.
+law ScanIsTheCodec(picks []uint8, cuts []uint8) {
+	let pieces = []string{"{", "}", "[", "]", ",", ":", "\"a\"", "\"\"", "1", "-0.5e+3", "true", "null", " ", "\"\\ud83d\\ude00\"", "\"\\ud83d\"", "\"\\ud83dx\\n\\/\"", "\"é\u2028😀\"", "\"\\ud83d\\ud83d\\ude00\"", "nul", "01", "\"\\u12\"", "\"\\q\""}
+	let mut text = ""
+	for p in picks { text = text + pieces[int(p)%len(pieces)] }
+	same(text, cuts)
+}
+
+// ScanKeepsValues: the same for whole nested values, with white space between.
+law ScanKeepsValues(names []string, keep bool, cuts []uint8) {
+	let mut text = "[ 1.0 ,{ }"
+	for n in names { text = text + " , { \"k\" : [ " + written(json.Str{Value: strings.ToValidUTF8(n, "?")}) + ", { \"x\":{}, \"y\" :[ ]} ] }" }
+	same(text+if keep { " ]" } else { "" }, cuts)
+}
+
+// Mutant scan-keeps-white-space (space inside a value is kept).
+test ScanDropsWhiteSpace {
+	let a = try scanned("{\"data\" : { \"a b\" : [ 1 , 2 ] } }", []uint8{1, 2, 3})
+	match Get(a, "data") {
+	case Some[Data] as d:
+		assert Text(d.Value) == "{\"a b\":[1,2]}"
+	case None:
+		assert false
+	}
+}

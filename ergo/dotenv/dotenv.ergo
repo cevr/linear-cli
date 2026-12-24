@@ -1,0 +1,233 @@
+// Package dotenv reads the .env files of the working directory as the runtime the
+// original was built with (Bun 1.4.4) does before its first line runs: a key kept
+// there works as one in the environment.
+import filepath
+import fs
+import slices
+import strings
+
+// names are the files in their order: the first to set a variable wins.
+func names(env Map[string, string]) []string {
+	let asked = match env.Get("BUN_ENV") {
+	case Some[string] as b:
+		b.Value
+	case None:
+		env.Get("NODE_ENV").GetOr("")
+	}
+	let mode = if asked == "production" || asked == "test" { asked } else { "development" }
+	let mut files = []string{".env." + mode + ".local"}
+	if mode != "test" { files = files.Append(".env.local") }
+	files.Append(".env." + mode).Append(".env")
+}
+
+// Environ is env with the variables the .env files of dir add. A variable of env stays
+// as it is, an empty one too. A file that cannot be read adds nothing.
+func Environ(disk fs.Files, dir string, env Map[string, string]) Map[string, string] {
+	let mut all = env
+	for name in names(env) {
+		let text = disk.ReadFile(filepath.Join([]string{dir, name})) catch {
+		case fs.NotFound, fs.Denied, fs.Failed:
+			continue
+		}
+		all = Added(all, text)
+	}
+	all
+}
+
+type pair { Key string, Value string }
+
+// Added is env with the variables of one file. The last of a file's own values for one
+// key counts, and each value is expanded with those before it.
+func Added(env Map[string, string], text string) Map[string, string] {
+	let mut all = Map[string, string]{}
+	for key, value in env { all[key] = value }
+	let mut fresh = []string{}
+	for p in pairs(strings.TrimPrefix(text, "\ufeff")) {
+		if env.Get(p.Key) != None { continue }
+		if !slices.Contains(fresh, p.Key) { fresh = fresh.Append(p.Key) }
+		all[p.Key] = p.Value
+	}
+	for key in fresh {
+		let value = all.Get(key).GetOr("")
+		if len(value) >= 2 { all[key] = expanded(all, value, 0) }
+	}
+	all
+}
+
+let blanks = "\t\v\f \n\r"
+
+func blank(c byte) bool { c == '\t' || c == '\v' || c == '\f' || c == ' ' || c == '\n' || c == '\r' }
+func ident(c byte) bool { c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' }
+
+func pastBlank(text string, from int) int {
+	let mut at = from
+	for at < len(text) && blank(text[at]) { at = at + 1 }
+	at
+}
+
+func pastLine(text string, from int) int {
+	let mut at = from
+	for at < len(text) && text[at] != '\n' && text[at] != '\r' { at = at + 1 }
+	if at < len(text) { at + 1 } else { at }
+}
+
+// named is a key and the place its value starts at.
+type named { Key string, At int }
+
+// keyAt reads "KEY=", or "KEY:" before white space, with "export" before it or not.
+func keyAt(text string, from int, exported bool) Option[named] {
+	let start = if exported { from } else { pastBlank(text, from) }
+	let mut end = start
+	for end < len(text) && (ident(text[end]) || text[end] == '-' || text[end] == '.') { end = end + 1 }
+	if end == start { return None }
+	let at = pastBlank(text, end)
+	if at >= len(text) { return None }
+	if !exported && at > end && text[start:end] == "export" {
+		match keyAt(text, at, true) {
+		case Some[named] as n:
+			return Some[named]{Value: n.Value}
+		case None:
+		}
+	}
+	if text[at] == '=' { return Some[named]{Value: named{Key: text[start:end], At: at + 1}} }
+	if text[at] == ':' && at+1 < len(text) && blank(text[at+1]) { return Some[named]{Value: named{Key: text[start:end], At: at + 2}} }
+	None
+}
+
+// closing is the place of the quote that ends the value opened at open, or -1.
+func closing(text string, open int) int {
+	let mut at = open + 1
+	for at < len(text) {
+		if text[at] == text[open] { return at }
+		at = at + if text[at] == '\\' { 2 } else { 1 }
+	}
+	-1
+}
+
+// quoted is the text between quotes. Only double quotes turn \n and \r into the
+// characters; every other backslash stays.
+func quoted(inner string, double bool) string {
+	let mut out = strings.NewBuilder()
+	let mut at = 0
+	for at < len(inner) {
+		let c = inner[at]
+		if c == '\r' {
+			if at+1 >= len(inner) || inner[at+1] != '\n' { out.WriteByte('\n') }
+			at = at + 1
+			continue
+		}
+		if c == '\\' && double && at+1 < len(inner) {
+			match inner[at+1] {
+			case 'n':
+				out.WriteByte('\n')
+			case 'r':
+				out.WriteByte('\r')
+			case _:
+				out.WriteString(inner[at : at+2])
+			}
+			at = at + 2
+			continue
+		}
+		out.WriteByte(c)
+		at = at + 1
+	}
+	out.String()
+}
+
+func pairs(text string) []pair {
+	let mut found = []pair{}
+	let mut at = 0
+	for at < len(text) {
+		let key = match keyAt(text, at, false) {
+		case Some[named] as n:
+			n.Value
+		case None:
+			// A line with no key is dropped from its first word on.
+			at = pastLine(text, pastBlank(text, at))
+			continue
+		}
+		let start = pastBlank(text, key.At)
+		if start < len(text) && (text[start] == '"' || text[start] == '\'' || text[start] == '`') {
+			let end = closing(text, start)
+			if end > 0 {
+				found = found.Append(pair{Key: key.Key, Value: quoted(text[start+1:end], text[start] == '"')})
+				at = pastLine(text, end+1)
+				continue
+			}
+		}
+		at = key.At
+		for at < len(text) && text[at] != '#' && text[at] != '\n' && text[at] != '\r' { at = at + 1 }
+		found = found.Append(pair{Key: key.Key, Value: strings.TrimRight(strings.TrimLeft(text[key.At:at], blanks), blanks)})
+	}
+	found
+}
+
+// matching is the place of the bracket that closes ${ whose inside starts at from, or -1.
+func matching(value string, from int) int {
+	let mut nest = 1
+	let mut at = from
+	for at < len(value) {
+		if value[at] == '\\' && at+1 < len(value) {
+			at = at + 2
+		} else if value[at] == '$' && at+1 < len(value) && value[at+1] == '{' {
+			nest = nest + 1
+			at = at + 2
+		} else {
+			if value[at] == '}' {
+				nest = nest - 1
+				if nest == 0 { return at }
+			}
+			at = at + 1
+		}
+	}
+	-1
+}
+
+// expanded replaces $NAME, ${NAME} and ${NAME:-default}; an unknown name is empty, \$ is
+// a dollar sign, and a form that is none of these stays as it is.
+func expanded(env Map[string, string], value string, depth int) string {
+	let mut out = strings.NewBuilder()
+	let mut at = 0
+	for at < len(value) {
+		if value[at] == '\\' && at+1 < len(value) && value[at+1] == '$' {
+			out.WriteByte('$')
+			at = at + 2
+			continue
+		}
+		if value[at] != '$' || at+1 >= len(value) || value[at+1] != '{' && !ident(value[at+1]) {
+			out.WriteByte(value[at])
+			at = at + 1
+			continue
+		}
+		let braced = value[at+1] == '{'
+		let from = if braced { at + 2 } else { at + 1 }
+		let mut end = from
+		for end < len(value) && ident(value[end]) { end = end + 1 }
+		let known = env.Get(value[from:end])
+		if !braced {
+			out.WriteString(known.GetOr(""))
+			at = end
+			continue
+		}
+		let close = matching(value, from)
+		if close < 0 {
+			out.WriteString(value[at:])
+			break
+		}
+		let rest = if end < close { value[end:close] } else { "" }
+		if rest == "" {
+			out.WriteString(known.GetOr(""))
+		} else if strings.HasPrefix(rest, ":-") {
+			out.WriteString(match known {
+			case Some[string] as k:
+				k.Value
+			case None:
+				if depth < 200 { expanded(env, rest[2:], depth+1) } else { rest[2:] }
+			})
+		} else {
+			out.WriteString(value[at : close+1])
+		}
+		at = close + 1
+	}
+	out.String()
+}

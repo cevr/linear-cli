@@ -1,0 +1,47 @@
+import json
+import strings
+
+// Data is one JSON value as compact text, in pieces: printing it needs no second
+// copy of a large answer.
+type Data { pieces []string }
+
+func NewData(pieces []string) Data { Data{pieces: pieces} }
+func Pieces(d Data) []string       { d.pieces }
+func Text(d Data) string           { strings.Join(d.pieces, "") }
+func First(d Data) string          { if len(d.pieces) == 0 { "" } else { d.pieces[0] } }
+
+// Value is the decoded tree, for a small value.
+func Value(d Data) json.Value {
+	json.Decode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: MaxNesting}, Text(d)) catch {
+	case _:
+		json.Null
+	}
+}
+
+// Answer is a GraphQL answer: its members, or none when it is not an object.
+type Answer { members []Member }
+
+func NoAnswer() Answer { Answer{members: []Member{}} }
+
+// Get is the member of that name; the last one counts, as in JSON.parse.
+func Get(a Answer, name string) Option[Data] {
+	let mut found Option[Data] = None
+	for m in a.members { if m.Key == name { found = Some[Data]{Value: m.Value} } }
+	found
+}
+
+// Truthy is JavaScript's: the original takes an answer's data and errors so.
+func Truthy(v Option[Data]) bool {
+	match v {
+	case None:
+		false
+	case Some[Data] as d:
+		let start = First(d.Value)
+		if strings.HasPrefix(start, "{") || strings.HasPrefix(start, "[") { return true }
+		if strings.HasPrefix(start, "\"") { return start != "\"\"" }
+		let text = Text(d.Value)
+		if text == "true" { return true }
+		if text == "false" || text == "null" { return false }
+		strings.TrimLeft(strings.SplitN(strings.ToLower(text), "e", 2)[0], "-0.") != ""
+	}
+}

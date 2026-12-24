@@ -1,0 +1,46 @@
+import fstest
+
+func read(text string) string {
+	let mut env = Map[string, string]{}
+	env["SET"] = "process"
+	Added(env, text).Get("K").GetOr("none")
+}
+
+// The words are what the original sent as its key for the same file (parity cases of
+// suite ENV hold the same against the recorded original).
+test ReadsAValue {
+	assert read("K=a # note") == "a"
+	assert read("export K=a") == "a"
+	assert read("K: a") == "a"
+	assert read("K:a") == "none"
+	assert read("\ufeffK=a") == "a"
+	assert read("K=1\nK=2") == "2"
+	assert read("K=\"q # x\" tail\nK2=1") == "q # x"
+	assert read("K='a\\nb'") == "a\\nb"
+	assert read("K=\"a\\nb\"") == "a\nb"
+	assert read("K=\"abc\nX=1") == "\"abc"
+	assert read("K=\nX=1") == ""
+	assert read("bad line\nK=a") == "a"
+}
+
+test Expands {
+	assert read("A=k\nK=${A}-$A-${B:-d}-$B.") == "k-k-d-."
+	assert read("K=${SET}${B:-${A:-x}}") == "processx"
+	assert read("K=\\$SET ${ $") == "$SET ${ $"
+}
+
+// FirstFileWins, and the process before every file.
+test FirstFileWins {
+	let disk = fstest.NewMemory()
+	try disk.MkdirAll("w")
+	try disk.WriteFile("w/.env", "A=1\nB=1\nC=1\nD=1")
+	try disk.WriteFile("w/.env.local", "A=2\nB=2")
+	try disk.WriteFile("w/.env.test", "A=3\nC=3")
+	let mut env = Map[string, string]{}
+	env["D"] = ""
+	let plain = Environ(disk, "w", env)
+	assert plain.Get("A").GetOr("none") == "2" && plain.Get("C").GetOr("none") == "1" && plain.Get("D").GetOr("none") == ""
+	env["NODE_ENV"] = "test"
+	let tested = Environ(disk, "w", env)
+	assert tested.Get("A").GetOr("none") == "3" && tested.Get("B").GetOr("none") == "1" && tested.Get("C").GetOr("none") == "3"
+}
