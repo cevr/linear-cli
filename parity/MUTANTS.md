@@ -245,6 +245,7 @@ Killed by `parity/writes.ts` (each run on the rows of one command):
 - `inner-error-is-refusal`: an error from inside a change that ran is told as a refusal.
 - `start-in-any-state`: `Started` for an issue the answer shows in another state.
 - `missing-payload-is-done`: a mutation answered with null counts as made.
+- `missing-object-is-done`: a created issue that the answer leaves out counts as shown.
 - `hollow-object-is-done`: a created issue with no id counts as shown.
 - `cut-transfer-is-an-answer`, `unended-chunks-are-an-answer`: whole JSON on a transfer that broke
   off counts as Linear's answer.

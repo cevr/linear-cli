@@ -180,6 +180,14 @@ const mutants: Mutant[] = [
         "null mutation",
       ],
       [
+        "missing-object-is-done",
+        "graphqlhttp/write.ergo",
+        "let made = (try shownAs[CreatedData](data, \"created issue\")).IssueCreate.Issue\n\t\tif !whole(made) { return exchange.Unread{Reason: \"the answer does not show the created issue\"} }",
+        "let made = (shownAs[CreatedData](data, \"created issue\") catch {\n\t\tcase exchange.Unread: return linear.Reference{Id: \"\", Identifier: \"\", Title: \"\", Url: \"\"}\n\t\t}).IssueCreate.Issue\n\t\tif !whole(made) { return exchange.Unread{Reason: \"the answer does not show the created issue\"} }",
+        "issue create",
+        "success true, no object",
+      ],
+      [
         "hollow-object-is-done",
         "graphqlhttp/write.ergo",
         "if !whole(made) {",
