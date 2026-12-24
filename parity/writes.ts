@@ -17,6 +17,8 @@ mkdirSync(scratch, { recursive: true });
 const flag = (name: string) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const binary = resolve(flag("binary") ?? join(import.meta.dir, "../bin/linear-ergo-parity"));
+// --row=NAME runs the rows whose names start so.
+const only = flag("row") ?? "";
 const deadline = 700;
 
 type Outcome = "DONE" | "REFUSED" | "UNKNOWN";
@@ -479,6 +481,7 @@ judge("the command table", [
 ]);
 
 for (const row of rows) {
+  if (!row.name.startsWith(only)) continue;
   const isChange = (q: string) => /^\s*mutation\b/.test(q);
   const cells = row.cells ? row.answers! : [...answers, ...(row.answers ?? [])];
   let at = 1;
@@ -530,6 +533,7 @@ const viewer = {
   statusLabel: null,
 };
 for (const [name, , reply] of answers) {
+  if (!"auth".startsWith(only)) break;
   if (name.startsWith("success") && name !== "success, whole payload") continue;
   const make = (f: Field) => {
     if (name === "success, whole payload") return json(200, { data: { viewer } });

@@ -234,3 +234,23 @@ earlier probe ran the package layout: `switch.ts` covers the source checkout.
 
 `switch.ts`'s `override-ignored` now edits `exec "$bindir/linear-ts" "$@"`: the ts
 arm first refuses a missing TS binary (the package ships none).
+
+## The write matrix and .env files
+
+Killed by `parity/writes.ts` (each run on the rows of one command):
+
+- `silence-is-done`: a change whose `success` the answer does not give counts as made.
+- `refusal-is-done`: `success: false` counts as made, as in the original's `issue start`.
+- `server-error-is-refusal`: an HTTP 5xx is told as Linear's refusal.
+- `inner-error-is-refusal`: an error from inside a change that ran is told as a refusal.
+- `start-in-any-state`: `Started` for an issue the answer shows in another state.
+- `change-asks-no-success`, `raw-asks-no-success`: a mutation goes out without `success`.
+- `raw-shows-our-success`: `api graphql` prints the `success` only the port asked for.
+- `no-deadline`: the exchange waits an hour longer than its deadline.
+- `command-not-declared`: `issue comment` is declared as a command that only reads.
+
+Killed by `--regressions=ENV`:
+
+- `env-file-beats-environment`, `env-local-in-tests`, `env-first-of-a-file`,
+  `env-not-expanded`: the order of the sources, and the last value and the expansion in
+  one file.

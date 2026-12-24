@@ -21,6 +21,10 @@ ergo test ergo/memory --seed 42
 | `linear/`                             | The domain: issues, selectors, writes, uploads, settings, and the contracts `Tracker`, `Reader`, `Workflow`, `Writer`, `Uploads`, `Sessions` and `Settings` with their laws |
 | `credential/`                         | The API key: `Token`, and the contract `Credentials` with its laws                                                                                                          |
 | `graphql/`                            | The parser of GraphQL documents                                                                                                                                             |
+| `exchange/`                           | The one way to Linear's API: `Ask` sends a query, `Change` a mutation, with one deadline for each                                                                           |
+| `change/`                             | What became of a change: only `Judge` makes a `Done`, and a command reports from a `Done`                                                                                   |
+| `answer/`                             | A GraphQL answer, read as compact text while it arrives                                                                                                                     |
+| `dotenv/`                             | The `.env` files of the working directory                                                                                                                                   |
 | `memory/`                             | The domain's contracts over snapshots; `ergo test` runs their laws here                                                                                                     |
 | `graphqlhttp/`, `uploadhttp/`         | The domain's contracts over Linear's GraphQL API and its upload host                                                                                                        |
 | `tokenfile/`, `tomlconfig/`, `files/` | The key file, the TOML settings, and saved downloads                                                                                                                        |
@@ -33,7 +37,15 @@ This folder is one module (`ergo.mod`) and needs nothing outside it to build.
 `MEASURE.md` compares it with the TypeScript original; `GAPS.md` lists what the
 compiler could not do for it.
 
-`credential` owns token construction; `tokenfile` the file-before-environment rule. `graphqlhttp` implements the
+A command that changes something cannot skip the check of the answer. The network is
+private to `exchange.Line`; a `graphql.Mutation` is no `graphql.Query`, so only
+`exchange.Change` sends one; it gives a `change.Done`, which only `change.Judge` makes, and
+the `Writer` contract returns nothing else. Each command states in `cli/arguments.ergo`
+whether it `Reads` or `Changes`; one that `Reads` runs without a `Writer`.
+`parity/writes.ts` crosses every command that `Changes` with every kind of answer.
+
+`credential` owns token construction; `tokenfile` the file-before-environment rule;
+`dotenv` the environment-before-`.env` rule. `graphqlhttp` implements the
 tracker over a captured HTTP provider; `memory` holds snapshots. `cli` prints
 the process contract. Only `cmd/` selects providers. Domain absence is an Ergo
 `Option`; JSON omission is chosen only at the output boundary.

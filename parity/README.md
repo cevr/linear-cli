@@ -82,6 +82,7 @@ bun parity/run.ts --regressions=L3 --seed=42
 bun parity/run.ts --regressions=L4 --seed=42
 bun parity/run.ts --regressions=L7 --seed=42
 bun parity/run.ts --regressions=LUTF8 --seed=42
+bun parity/run.ts --regressions=ENV --seed=42
 ```
 
 These compare exact stdout/stderr/status, files and mutation logs with the
@@ -103,7 +104,8 @@ still matches that parser. The foreign-origin law and every storage request's
 credential check stay enabled. L7 gives the key odd ends and insides (line ends,
 spaces, a byte order mark), from the environment and from the token file, and
 answers the fake's schema never gives: refused, empty, not JSON, 9 MB, and 20,000
-levels deep.
+levels deep. ENV puts the key in the `.env` files of the working directory: which file
+wins, what beats them, and how a line is quoted, exported, commented and expanded.
 
 `--live --record` with one of these suites, or with one fixed `--case`, writes the
 original's run as its record.
@@ -114,6 +116,19 @@ the original's prompt bytes and status 130; TOML failures keep their kind,
 path and status, but use std TOML's suffix. These are owner-approved
 differences, not equal bytes. A recorded result is never overwritten by the
 native result for these exceptions.
+
+# The write matrix
+
+`bun parity/writes.ts` crosses every command that changes something with 39 kinds of
+answer: whole, empty, null, `success: false`, errors with and without data, each class
+of HTTP status, bodies cut short, dropped connections, a server that never answers and
+redirects. Each cell states its outcome: DONE (exit 0, says what changed), REFUSED
+(exit 1, claims nothing) or UNKNOWN (exit 1, says the change may or may not have been
+made and was not retried). It also checks that a change is sent at most once, asks for
+`success`, and ends within its deadline. The commands come from the program's own table
+(`LINEAR_PARITY_COMMANDS=1`), so one that changes something and has no row fails.
+`LINEAR_PARITY_DEADLINE` sets the offline entry's deadline in milliseconds; the shipped
+entry reads neither variable. `--row=NAME` runs the rows whose names start so.
 
 # Error and argv properties
 

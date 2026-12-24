@@ -14,6 +14,8 @@ One file per suite and seed, with one entry per case:
   for L0, L3, L4 and LUTF8;
 - `regressions-L7-42.json`: recorded later (2026-12-24) from the same source, at
   b3c0466, with `bun parity/run.ts --live --regressions=L7 --seed=42 --record`;
+- `regressions-ENV-42.json`: recorded the same way on the same day, with
+  `--regressions=ENV`;
 - `regressions-L3-1000.json`: the L3 cases at seed 1000, which two mutants use.
 
 Other seeds have no record: a run at one fails and names the missing file. A

@@ -94,8 +94,139 @@ type Mutant = {
   guard: string;
   args?: string[];
   version?: boolean;
+  // The write matrix kills it, not the cases; args names its rows.
+  writes?: boolean;
 };
 const mutants: Mutant[] = [
+  ...(
+    [
+      [
+        "silence-is-done",
+        "change/change.ergo",
+        "if len(done) == 0 || len(silent) > 0 || len(refused) > 0 {",
+        "if len(refused) > 0 {",
+        "issue comment",
+        "success is missing",
+      ],
+      [
+        "refusal-is-done",
+        "exchange/exchange.ergo",
+        "if b.Value { change.Succeeded } else { change.Failed }",
+        "if b.Value { change.Succeeded } else { change.Succeeded }",
+        "issue comment",
+        "success false, object",
+      ],
+      [
+        "server-error-is-refusal",
+        "change/change.ergo",
+        "answer.Status < 500",
+        "answer.Status < 600",
+        "issue create",
+        "500 JSON",
+      ],
+      [
+        "inner-error-is-refusal",
+        "exchange/exchange.ergo",
+        "if several || len(steps.Items) > 1 {",
+        "if several || len(steps.Items) > 9 {",
+        "issue create",
+        "errors inside the object, null data",
+      ],
+      [
+        "start-in-any-state",
+        "graphqlhttp/write.ergo",
+        "if moved.State.Id != plan.State.Id {",
+        'if moved.State.Id == "" {',
+        "issue start",
+        "the issue is in another state",
+      ],
+      [
+        "change-asks-no-success",
+        "graphql/document.ergo",
+        '") { success "',
+        '") { "',
+        "issue create",
+        "success, whole payload",
+      ],
+      [
+        "raw-asks-no-success",
+        "graphql/success.ergo",
+        "if known && f.Asks != plainly",
+        "if known && f.Asks == plainly",
+        "api graphql, does not ask",
+        "success, whole payload",
+      ],
+      [
+        "raw-shows-our-success",
+        "exchange/exchange.ergo",
+        "for f in fields { if f.Added {",
+        "for f in fields { if f.Added && !f.Asks {",
+        "api graphql, does not ask",
+        "success, whole payload",
+      ],
+      [
+        "no-deadline",
+        "exchange/exchange.ergo",
+        "timeout.After(l.patience) {",
+        "timeout.After(l.patience + 3600s) {",
+        "issue comment",
+        "never answers",
+      ],
+      [
+        "command-not-declared",
+        "cli/arguments.ergo",
+        'Name: "comment", Effect: commandline.Changes',
+        'Name: "comment", Effect: commandline.Reads',
+        "issue comment",
+        "success, whole payload",
+      ],
+    ] as const
+  ).map(([name, file, from, to, row, cell]) => ({
+    name,
+    file,
+    from,
+    to,
+    pkg: "",
+    guard: `RED ${row} | ${cell} |`,
+    args: [`--row=${row}`],
+    writes: true,
+  })),
+  ...(
+    [
+      [
+        "env-file-beats-environment",
+        "if env.Get(p.Key) != None { continue }",
+        "",
+        "empty-environment-first",
+      ],
+      [
+        "env-local-in-tests",
+        'if mode != "test" { files',
+        'if mode != "tests" { files',
+        "test-skips-local",
+      ],
+      [
+        "env-first-of-a-file",
+        "if !slices.Contains(fresh, p.Key) { fresh = fresh.Append(p.Key) }",
+        "if slices.Contains(fresh, p.Key) { continue }\n\t\tfresh = fresh.Append(p.Key)",
+        "last-wins",
+      ],
+      [
+        "env-not-expanded",
+        "if len(value) >= 2 { all[key]",
+        "if len(value) < 2 { all[key]",
+        "expands",
+      ],
+    ] as const
+  ).map(([name, from, to, caught]) => ({
+    name,
+    file: "dotenv/dotenv.ergo",
+    from,
+    to,
+    pkg: "",
+    guard: `regression-ENV-${caught}: `,
+    args: ["--regressions=ENV", "--seed=42", `--case=regression-ENV-${caught}`],
+  })),
   ...(
     [
       [
@@ -107,23 +238,23 @@ const mutants: Mutant[] = [
       ],
       [
         "null-data-is-done",
-        "graphqlhttp/answer.ergo",
-        "&& truthy(data) {",
-        "{",
+        "exchange/exchange.ergo",
+        ' && answer.Truthy(answer.Get(read, "data"))',
+        "",
         "answer-null-data-mutation",
       ],
       [
         "http-500-is-done",
-        "graphqlhttp/answer.ergo",
-        "response.Status >= 200 && response.Status < 300 &&",
-        "",
+        "exchange/exchange.ergo",
+        "let plain = a.Status >= 200 && a.Status < 300 &&",
+        "let plain =",
         "answer-data-500-mutation",
       ],
       [
         "answer-depth-cut",
-        "graphqlhttp/answer.ergo",
-        "let maxNesting = 100000",
-        "let maxNesting = 10000",
+        "answer/scan.ergo",
+        "let MaxNesting = 100000",
+        "let MaxNesting = 10000",
         "answer-deep-20000",
       ],
       [
@@ -145,7 +276,7 @@ const mutants: Mutant[] = [
   })),
   {
     name: "error-empty-readable-dropped",
-    file: "graphqlhttp/answer.ergo",
+    file: "exchange/failure.ergo",
     from: "if !slices.Contains(parts, readable) {",
     to: 'if readable != "" && !slices.Contains(parts, readable) {',
     pkg: "",
@@ -172,7 +303,7 @@ const mutants: Mutant[] = [
     ] as const
   ).map(([name, from, to]) => ({
     name,
-    file: "graphqlhttp/answer.ergo",
+    file: name === "error-sdk-brace-uncut" ? "exchange/failure.ergo" : "exchange/exchange.ergo",
     from,
     to,
     pkg: "",
@@ -347,24 +478,24 @@ const mutants: Mutant[] = [
   {
     name: "graphql-string-is-mutation",
     file: "graphql/document.ergo",
-    from: "let mut mutation = false",
-    to: 'let mut mutation = strings.Contains(text, "mutation")',
+    from: "if len(mutations) == 0 { return Query{text: text} }",
+    to: 'if len(mutations) == 0 && !strings.Contains(text, "mutation") { return Query{text: text} }',
     pkg: "graphql",
     guard: "law refuted",
   },
   {
     name: "graphql-skips-later-operation",
     file: "graphql/document.ergo",
-    from: 'mutation = mutation || token.Text == "mutation"',
-    to: 'mutation = mutation || (count == 0 && token.Text == "mutation")',
+    from: 'if token.Text == "mutation" { mutations',
+    to: 'if token.Text == "mutation" && count == 0 { mutations',
     pkg: "graphql",
     guard: "law refuted",
   },
   {
     name: "dry-run-sends-mutation",
     file: "cli/write.ergo",
-    from: "let started = try linear.PlanStart(id)",
-    to: "let started = try linear.PlanStart(id)\n\ttry linear.Writer.Start(started.Issue.Id, started.State.Id)",
+    from: "let plan = try linear.PlanStart(id)",
+    to: "let plan = try linear.PlanStart(id)\n\tlet _ = try linear.Writer.Start(plan)",
     pkg: "",
     guard: "dry-run-sends-mutation survived",
     args: ["--phase=3", "--case=start-dry"],
@@ -673,7 +804,14 @@ for (const mutant of mutants) {
     result = await run(
       process.execPath,
       [
-        join(root, mutant.version ? "parity/version.ts" : "parity/run.ts"),
+        join(
+          root,
+          mutant.version
+            ? "parity/version.ts"
+            : mutant.writes
+              ? "parity/writes.ts"
+              : "parity/run.ts",
+        ),
         ...(mutant.version
           ? [`--native=${binary}`]
           : [

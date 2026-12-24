@@ -71,6 +71,14 @@ function run(binary: string): Promise<Ran> {
 }
 const middle = (all: number[]) => all.toSorted((a, b) => a - b)[Math.floor(all.length / 2)]!;
 let worse = false;
+console.log(`## A 50 MB answer
+
+Peak memory and wall time of \`api graphql\` printing one 50 MB answer from the offline fake
+(\`bun parity/large.ts\`: median of 3 runs, one program at a time, both printing the same bytes).
+The port reads the answer as it arrives and keeps its compact text once, without decoding it, so its
+lead over the original holds for large answers too. A command that decodes its answer, as
+\`issue list\` does, holds the text and its rows as well.
+`);
 console.log("| 50 MB answer | Port, peak | Original, peak | Port, time | Original, time |");
 console.log("| --- | --- | --- | --- | --- |");
 for (const [name, text] of answers) {

@@ -35,9 +35,32 @@ GraphQL answers and the key (L7):
 - A GraphQL redirect is reported, not followed.
 - The proxy variables `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` work as in the
   original. `ALL_PROXY` does not: Go's client does not read it.
-- The original's runtime also loads `.env` files from the working directory, so a
-  `LINEAR_API_KEY` there counts. No code of the original asks for that, and the
-  port does not: a folder one happens to stand in must not choose the key.
+- A `.env` file that cannot be opened adds nothing, silently, as in the original.
+  `.env` files give only the key; the original's runtime also hands its own program
+  the other variables in them, none of which it reads.
+
+Changes (the write matrix, `parity/writes.ts`):
+
+- A change is told as made only when Linear's answer proves it: `success` is true and
+  the answer shows what the command reports. The original asks `issueUpdate` for
+  `success` and does not read it, and asks `issueCreate` and `commentCreate` for no
+  `success` at all: it prints `Started`, `Created` and `Comment created` for a change
+  Linear answered `success: false` to. The port exits 1 with `Linear API Error: Linear
+  refused the change: issueUpdate answered success false`.
+- When nobody can say what became of a change (no answer, half an answer, a 3xx, 408 or
+  5xx status, a `success: true` that does not show the object, an error from inside a
+  change that ran), the port exits 1 and adds a line: `The change may or may not have
+  been made. It was not retried: check Linear before you run it again.` The original
+  prints only its error, or nothing. The error line before it is the original's.
+- `issue start` reports the issue as the answer to the change shows it, and refuses to
+  say `Started` when that shows another state. The original reports what it read before.
+- `api graphql` adds `success` to each field of a mutation that does not ask for it, reads
+  it, and leaves it out of what it prints. A mutation Linear answers with `success:
+  false`, or with no payload, exits 1 and prints nothing on standard output; the
+  original prints it and exits 0. Eight of Linear's mutations have no `success`; for
+  them a payload without errors is the proof.
+- A request ends after 120 seconds, a download after 360 (`Error: The operation timed
+  out.`, status 1). The original waits 360 seconds for each, with that text.
 
 Downloads (L4):
 

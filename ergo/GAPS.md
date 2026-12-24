@@ -3,15 +3,18 @@
 What the Ergo compiler could not do for this program, or said wrongly, at the pin in
 `ergo-toolchain.json` (darwin/arm64). The port has no `import go`, no `go.Foreign` and no `extern`.
 
-| Where                                                     | Gap                                                                                                                                             |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cmd/linear/main.ergo:48`                                 | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                        |
-| `cli/issue.ergo:93`                                       | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                                               |
-| `graphqlhttp/issue.ergo:62`                               | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value`                          |
-| `graphqlhttp/client.ergo:28`, `uploadhttp/upload.ergo:30` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                              |
-| `uploadhttp/upload.ergo:35`                               | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform |
-| `graphqlhttp/answer.ergo:86`                              | 6. The native compiler cannot infer `option.GetOr` over a prelude `Option`; the port uses the method                                            |
-| `cmd/linear/main.ergo:30`                                 | 7. The native `http` client ignores `HTTP_PROXY` and `HTTPS_PROXY`, which the original and the Go route follow                                  |
+| Where                                                    | Gap                                                                                                                                             |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cmd/linear/main.ergo:61`                                | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                        |
+| `cli/issue.ergo:93`                                      | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                                               |
+| `graphqlhttp/issue.ergo:61`                              | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value`                          |
+| `exchange/exchange.ergo:61`, `uploadhttp/upload.ergo:43` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                              |
+| `uploadhttp/upload.ergo:35`                              | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform |
+| `exchange/exchange.ergo:75`                              | 6. The native compiler cannot infer `option.GetOr` over a prelude `Option`; the port uses the method                                            |
+| `cmd/linear/main.ergo:42`                                | 7. The native `http` client ignores `HTTP_PROXY` and `HTTPS_PROXY`, which the original and the Go route follow                                  |
+| `exchange/exchange.ergo:49`                              | 8. Std `http` gives a name that does not resolve as `Transport`, the cause of an exchange that broke; only its text says that nothing was sent  |
+| `exchange/exchange.ergo:67`, `uploadhttp/upload.ergo:42` | 9. Std `http` takes three time limits from a client, checks them and never uses them, so a silent server holds a program for ever               |
+| `exchange/exchange.ergo:34`, `uploadhttp/upload.ergo:26` | 10. The Go route cannot build a `timeout.After` whose body gives an `http.Response`                                                             |
 
 ## 1. Native darwin link: `_setrlimit`
 
@@ -223,5 +226,105 @@ func main() needs Ambient {
 		return
 	}
 	out.Println(said.Body)
+}
+```
+
+## 8. A name that does not resolve is `Transport`
+
+The cause says "the exchange broke", which for a change means that nobody knows what became of it.
+Nothing was sent, so the port reads the text (`dial `) to say so. A connection the host refused is
+`Refused`, as it should be.
+
+```
+Transport: dial tcp: lookup nowhere.invalid: no such host
+```
+
+```ergo
+import http
+import io
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let net = http.NewClient("http://nowhere.invalid", http.Limits{MaxBodyBytes: 100, MaxHeaderBytes: 1000, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, []http.Credential{}) catch {
+	case _:
+		return
+	}
+	let _ = net.Send(http.Request{Method: "GET", Path: "/", RawPath: "", Query: []http.Field{}, Header: []http.Field{}, Body: http.Buffered{Text: ""}}) catch {
+	case http.RequestFailed as f:
+		match f.Cause {
+		case http.Transport as t:
+			out.Println("Transport: " + t.Reason)
+		case _:
+			out.Println("another cause")
+		}
+		return
+	}
+}
+```
+
+## 9. The time limits of an `http` client do nothing
+
+`NewClient` and `NewNet` refuse a zero `IdleTimeout`, `ReadHeaderTimeout` or `ReadBodyTimeout` and
+then use none of them: `docs/spec/stdlib.md` (http, item 2) says their time limit is the caller's
+scope, and `runtime/v1/http/http_client.go` sets no timeout. A client written with `30s` in all three
+reads as if it had a deadline. The port holds its own with `timeout.After`. The program below, with a
+server on port 9999 that accepts and never answers, still waited when it was stopped after 5 seconds.
+
+```
+(no output after 5 s; killed)
+```
+
+```ergo
+import http
+import io
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let net = http.NewClient("http://127.0.0.1:9999", http.Limits{MaxBodyBytes: 100, MaxHeaderBytes: 1000, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, []http.Credential{}) catch {
+	case _:
+		return
+	}
+	let _ = net.Send(http.Request{Method: "GET", Path: "/", RawPath: "", Query: []http.Field{}, Header: []http.Field{}, Body: http.Buffered{Text: ""}}) catch {
+	case http.RequestFailed:
+		out.Println("gave up")
+		return
+	}
+	out.Println("answered")
+}
+```
+
+## 10. Go route: `timeout.After` over an `http.Response`
+
+`ergo check` accepts it and `ergo build` refuses it, unless `ERGO_FALLBACK=on`. The port gives a
+record of the response's parts out of the body instead.
+
+```
+1 function bodies fall back to the text path (-fallback=off refuses them; pass -fallback=on or ERGO_FALLBACK=on to allow text fallback):
+	main_1 (main.ergo): Go type spelling ergo.Releaser[github.com/cevr/ergo/runtime/v1/http.HTTPResponse]
+```
+
+```ergo
+import http
+import io
+import time
+import timeout
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let net = http.NewClient("http://127.0.0.1:9999", http.Limits{MaxBodyBytes: 100, MaxHeaderBytes: 1000, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, []http.Credential{}) catch {
+	case _:
+		return
+	}
+	let said = with context { time.Scheduler: time.NewLiveScheduler() } {
+		timeout.After(1s) { try net.Send(http.Request{Method: "GET", Path: "/", RawPath: "", Query: []http.Field{}, Header: []http.Field{}, Body: http.Buffered{Text: ""}}) }
+	} catch {
+	case timeout.Expired:
+		out.Println("gave up")
+		return
+	case http.RequestFailed:
+		out.Println("failed")
+		return
+	}
+	out.Println("\(said.Status)")
 }
 ```
