@@ -5,6 +5,11 @@ These are the plan's approved limits, not automatic exclusions of failing cases.
 - Effect CLI `--wizard`, `--completions`, and `--log-level` are not ported, so help
   has no lines for them and its global flags stand closer together. All other help
   and usage-error text is the original's.
+- `--version` and the first line of help give this package's version, not the
+  original's 0.6.0.
+- For a query file that cannot be read the port names the step that reads it. The
+  original does so on Linux; on macOS its runtime names the step before
+  (`FileSystem.realPath`).
 - Text after `Invalid GraphQL document: ` is the port parser's diagnostic.
 - JSON escapes U+2028 and U+2029. Record keys otherwise retain construction order.
 - Human table width is measured in UTF-16 units, matching JavaScript.
