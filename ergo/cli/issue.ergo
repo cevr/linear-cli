@@ -11,12 +11,13 @@ import strings
 import tasks
 import term
 
-let stateFlag = flag.String("state", "", "Filter by state type").Repeated().WithAlias("s")
-let limitFlag = flag.Int("limit", 20, "Number of issues").Repeated().WithAlias("n")
-let commentsFlag = flag.Bool("comments", false, "Include comments").Repeated()
+let stateFlag = flag.String("state", "", "Filter by state type (started, unstarted, backlog, etc.)").Repeated().WithAlias("s")
+let limitFlag = flag.Int("limit", 20, "Number of issues to show").Repeated().WithAlias("n")
+let commentsFlag = flag.Bool("comments", false, "Include issue comments").Repeated()
 let childrenFlag = flag.Bool("children", false, "Include sub-issues").Repeated()
-let relationsFlag = flag.Bool("relations", false, "Include relations").Repeated()
-let idsArg = flag.Remaining("id", "Issue identifiers or URLs")
+let relationsFlag = flag.Bool("relations", false, "Include inbound and outbound issue relations").Repeated()
+let idArg = flag.Remaining("id", "Issue ID, URL, or identifier")
+let idsArg = flag.Remaining("id", "Issue ID, URL, or identifier (repeat for bulk reads)")
 
 type WireSummary { Id string, Identifier string, Title string, Url string, BranchName string, Priority linear.Priority, State json.Optional[linear.WorkflowState] }
 type WireComment { Id string, Body string, CreatedAt string, Url string, Author json.Optional[linear.Author] }

@@ -10,7 +10,7 @@ import linearport/linear
 import strconv
 import toml
 
-type File { files fs.Files, cwd string, home string }
+type File { files fs.Files, cwd string, home string } implements linear.Settings
 
 // New reads files relative to cwd (absolute, for messages) and home.
 func New(files fs.Files, cwd string, home string) File {

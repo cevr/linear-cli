@@ -5,7 +5,7 @@ import linearport/linear
 import strings
 import utf8
 
-type Client { net http.Net, credentials credential.Credentials }
+type Client { net http.Net, credentials credential.Credentials } implements linear.Tracker, linear.Reader, linear.Sessions, linear.Workflow, linear.Writer, linear.RawGraphQL
 
 func New(net http.Net, credentials credential.Credentials) Client {
 	Client{net: net, credentials: credentials}
@@ -54,7 +54,7 @@ func queryVariables(c Client, document string, variables json.Value) json.Value 
 
 // send posts one document with token. Only the API origin's client sends it.
 func send(c Client, token credential.Token, document string, variables json.Value) json.Value fails linear.ApiError | linear.AuthError {
-	let request = credential.Authorize(token, http.Request{Method: "POST", Path: "/graphql", Query: []http.Field{},
+	let request = credential.Authorize(token, http.Request{Method: "POST", Path: "/graphql", RawPath: "", Query: []http.Field{},
 		Header: []http.Field{http.Field{Name: "Content-Type", Value: "application/json"}},
 		Body:   http.Buffered{Text: json.Encode(json.Codec[Ask]{MaxBytes: 0, MaxDepth: 0}, Ask{Query: document, Variables: variables})}})
 	let response = c.net.Send(request) catch {

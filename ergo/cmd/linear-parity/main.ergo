@@ -12,7 +12,6 @@ import os
 import strconv
 import strings
 import term
-import go path/filepath
 
 // loopback admits only a literal IPv4 loopback HTTP origin with a port.
 func loopback(value Option[string]) string fails os.Exit {
@@ -36,7 +35,7 @@ func loopback(value Option[string]) string fails os.Exit {
 // Separate offline entry. Literal loopback only; never a production fallback.
 // The fake serves the upload origin under /uploads on the API origin and
 // redirects to a second loopback origin that stands for storage.
-func main() fails os.Exit needs Ambient | go.Foreign {
+func main() fails os.Exit needs Ambient {
 	let process = os.NewHost()
 	let disk = fs.NewHost()
 	let out = io.NewHost()
@@ -49,7 +48,7 @@ func main() fails os.Exit needs Ambient | go.Foreign {
 	let origin = try loopback(process.Getenv("LINEAR_PARITY_ORIGIN"))
 	let storage = try loopback(process.Getenv("LINEAR_PARITY_STORAGE_ORIGIN"))
 	let credentials = credential.New(disk, disk, home, process.Getenv("LINEAR_API_KEY"))
-	let net = http.NewClient(origin, http.Limits{MaxBodyBytes: 8000000, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}) catch {
+	let net = http.NewClient(origin, http.Limits{MaxBodyBytes: 8000000, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, []http.Credential{}) catch {
 	case http.InvalidClient:
 		return os.Exit{Code: 1, Message: "Parity requires a loopback API origin"}
 	case http.InvalidLimits:
@@ -66,13 +65,12 @@ func main() fails os.Exit needs Ambient | go.Foreign {
 	// The offline entry never starts a program: opening the key page always
 	// fails here, so a run cannot reach a browser.
 	let opener = exec.Script{Results: Map[string, exec.Result]{}}
-	// std os has no working directory; Go's Abs reads it (getcwd).
-	let cwd = filepath.Abs(".") catch {
-	case _:
+	let cwd = process.Getwd() catch {
+	case os.NoWorkdir:
 		"."
 	}
 	let settings = tomlconfig.New(disk, cwd, home)
-	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawGraphQL: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, fs.Files: disk, fs.Writes: disk } {
+	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawGraphQL: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, cli.Workspace: cli.NewWorkspace(disk, cwd), fs.Files: disk, fs.Writes: disk } {
 		try cli.Run(process.Args())
 	}
 }

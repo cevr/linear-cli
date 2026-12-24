@@ -1,6 +1,6 @@
 import linearport/credential
 import linearport/linear
 
-type Settings { defaults linear.Defaults }
+type Settings { defaults linear.Defaults } implements linear.Settings
 func NewSettings(teamId Option[string]) Settings                       { Settings{defaults: linear.Defaults{TeamId: teamId}} }
 func Defaults(s Settings) linear.Defaults fails credential.ConfigError { s.defaults }

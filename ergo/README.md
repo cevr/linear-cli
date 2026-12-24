@@ -27,8 +27,8 @@ planning has no Writer capability. The create machine validates team, title and
 description in order. The GraphQL parser classifies operation definitions, not
 words in strings or comments; it also parses type-system definitions. Nesting
 above 128 is a typed syntax refusal. Query files resolve under the real working
-directory after symlinks; this path check explicitly needs `go.Foreign` at the
-pin, while file reads use the replaceable `fs.Files` capability. Memory writes
+directory after symlinks; `cli.Workspace` names that directory and resolves a
+path, and file reads use the replaceable `fs.Files` capability. Memory writes
 record domain mutations; the native parity gate exercises the HTTP provider.
 
 L4 downloads uploads (`file download`, `issue files --download`). `linear`
@@ -54,8 +54,8 @@ std `toml`: `./.linear.toml`, else `./linear.toml`, else
 `~/.config/linear/config.toml`; the first file that is there counts, and a bad
 one is a `ConfigError` (law `ProjectFileFirst` in `tomlconfig`). The file's
 `team_id` key is the record field `Team_id`, because the derived codec lowers
-only leading capitals. `main` reads the working directory with Go's
-`filepath.Abs`, since std `os` has none.
+only leading capitals. `main` reads the working directory with std
+`os.Process.Getwd`. No package imports Go.
 
 Use an explicit private GOPATH/GOMODCACHE as well as GOCACHE for isolated HOME
 builds. Clean a private read-only module cache with Go's `clean -modcache`, not

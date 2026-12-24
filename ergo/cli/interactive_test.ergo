@@ -16,7 +16,7 @@ import term
 // on an io.Recorder. Providers are memory snapshots; no host, no process.
 
 // NoUploads is an Uploads provider for runs that never download.
-type NoUploads {}
+type NoUploads {} implements linear.Uploads
 
 func Download(_ NoUploads, _ linear.UploadURL) linear.Downloaded fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
 	linear.ApiError{Message: "no uploads in this test"}

@@ -8,14 +8,14 @@ import prompt
 import strings
 import term
 
-let dryRunFlag = flag.Bool("dry-run", false, "Validate without writing").Repeated()
-let titleFlag = flag.String("title", "", "Issue title").Repeated()
-let descriptionFlag = flag.String("description", "", "Markdown description").Repeated()
+let dryRunFlag = flag.Bool("dry-run", false, "Validate and print the mutation without writing").Repeated()
+let titleFlag = flag.String("title", "", "Issue title; enables non-interactive creation").Repeated()
+let descriptionFlag = flag.String("description", "", "Issue description in Markdown").Repeated()
 let teamFlag = flag.String("team", "", "Team key or UUID").Repeated()
-let parentFlag = flag.String("parent", "", "Parent selector").Repeated()
-let projectFlag = flag.String("project", "", "Project selector").Repeated()
-let priorityFlag = flag.Int("priority", 0, "Priority 0 to 4").Repeated()
-let bodyFlag = flag.RequiredString("body", "Comment body").Repeated()
+let parentFlag = flag.String("parent", "", "Parent issue identifier or UUID").Repeated()
+let projectFlag = flag.String("project", "", "Project name, slug, or UUID").Repeated()
+let priorityFlag = flag.Int("priority", 0, "Priority from 0 (none) to 4 (low)").Repeated()
+let bodyFlag = flag.RequiredString("body", "Comment body in Markdown").Repeated()
 type IdInput { Id string }
 type StartDry { DryRun bool, Operation string, Input IdInput, Result linear.Started }
 type CommentInput { Id string, Body string }

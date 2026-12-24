@@ -8,7 +8,7 @@ import strings
 // upload origin is served: the upload origin itself in production, a loopback
 // fake in the parity entry. The token is a credential of origin alone, so the
 // transport never sends it to a redirect target.
-type Remote { net http.Remote, origin string, prefix string, credentials credential.Credentials }
+type Remote { net http.Remote, origin string, prefix string, credentials credential.Credentials } implements linear.Uploads
 
 func New(net http.Remote, origin string, prefix string, credentials credential.Credentials) Remote {
 	Remote{net: net, origin: origin, prefix: prefix, credentials: credentials}
@@ -43,6 +43,8 @@ func Download(r Remote, u linear.UploadURL) linear.Downloaded fails linear.ApiEr
 	let response = r.net.SendURL(request) catch {
 	case http.OriginRefused as o:
 		return linear.ApiError{Message: "Download failed: redirect to a refused origin " + o.Origin + " for " + public}
+	case http.Denied as d:
+		return linear.ApiError{Message: "Download failed: the host's network policy denies " + d.Origin + " for " + public}
 	case http.RedirectLimit as l:
 		return linear.ApiError{Message: "Download failed: more than \(l.Limit) redirect for " + public}
 	case http.RequestFailed as f:
