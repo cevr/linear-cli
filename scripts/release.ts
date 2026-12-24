@@ -9,9 +9,9 @@
 // requires the execute bit and the `--version` line of package.json's version.
 // It runs no binary, so it holds for foreign platforms too. Builds only; it
 // never publishes or links anything.
-import { spawn } from "node:child_process";
 import { chmod, mkdir, readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { compile } from "./compile";
 
 const root = join(import.meta.dir, "..");
 
@@ -40,32 +40,6 @@ export function headerPlatform(bytes: Uint8Array): string {
     return `a Mach-O file for CPU ${cpu.toString(16)}`;
   }
   return "neither ELF nor Mach-O";
-}
-
-async function run(command: string, args: string[]) {
-  const child = spawn(command, args, { cwd: root, stdio: "inherit", detached: true });
-  let active = true;
-  const stop = () => {
-    if (active && child.pid) {
-      try {
-        process.kill(-child.pid, "SIGTERM");
-      } catch {
-        /* already reaped */
-      }
-    }
-  };
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, stop);
-  try {
-    const code = await new Promise<number>((resolve, reject) => {
-      child.once("error", reject);
-      child.once("close", (status) => resolve(status ?? 1));
-    });
-    if (code !== 0) throw new Error(`${command} ${args.join(" ")} exited ${code}`);
-  } finally {
-    stop();
-    active = false;
-    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.off(signal, stop);
-  }
 }
 
 /** The faults of npm/<dir>/linear for platform, empty when it is releasable. */
@@ -97,8 +71,7 @@ if (import.meta.main) {
       const dir = join(root, "npm", platforms[platform]!);
       await mkdir(dir, { recursive: true });
       const partial = join(dir, "linear.partial");
-      const ergo = process.env.ERGO ?? "ergo";
-      await run(ergo, ["build", "--platform", platform, "-o", partial, "ergo/cmd/linear"]);
+      compile("ergo/cmd/linear", partial, platform);
       await chmod(partial, 0o755);
       await rename(partial, join(dir, "linear"));
     }
