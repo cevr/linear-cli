@@ -1,64 +1,87 @@
-import flag
-import strings
+import linearport/commandline
 
-type Invocation { Command string, Values flag.Values }
-type DuplicateFlag { Name string, Count int, Usage string }
+// version is package.json's; scripts/version.ts rewrites it.
+let version = "0.7.0"
 
-// Repeated handles preserve every occurrence, including aliases. The CLI's
-// singleton policy is checked after std flag parses, never by scanning argv.
-func singletonValues(v flag.Values, set flag.Set) fails DuplicateFlag {
-	let mut seen = Map[string, int]{}
-	for arg in flag.Render(v) {
-		if arg == "--" { break }
-		let name = strings.SplitN(arg, "=", 2)[0]
-		let count = match seen.Get(name) {
-		case None:
-			1
-		case Some[int] as n:
-			n.Value + 1
-		}
-		seen[name] = count
-		if count > 1 { return DuplicateFlag{Name: "-" + name, Count: count, Usage: flag.UsageText(set)} }
-	}
+// root is the command tree. Its words are the original's; a flag is declared beside
+// the command that reads it.
+func root() commandline.Command {
+	commandline.Group("linear", "Manage Linear issues, teams, projects, and authentication", "", []commandline.Command{authCommands(), teamCommands(), projectCommands(), issueCommands(), fileCommands(), apiCommands()})
 }
 
-// leaf is the command path. Its own help adds examples to its description.
-func leaf(name string, path string, usage string, examples []string, flags []flag.Flag, args []flag.ArgSpec) flag.Command[Invocation, DuplicateFlag] {
-	let set = flag.Set{Name: "linear " + path, Usage: usage + "\nExamples:\n" + strings.Join(examples, "\n"), Flags: flags, Args: args}
-	flag.Command[Invocation, DuplicateFlag]{Name: name, Usage: usage, Set: set, Commands: []flag.Command[Invocation, DuplicateFlag]{}, Build: func(v flag.Values) Invocation fails DuplicateFlag {
-		try singletonValues(v, set)
-		Invocation{Command: path, Values: v}
-	}}
+// auth runs by itself and also holds whoami.
+func authCommands() commandline.Command {
+	commandline.Command{Name: "auth", About: "Authenticate with Linear", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{}, Commands: []commandline.Command{
+		commandline.Command{Name: "whoami", About: "Show the authenticated Linear user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "Show the authenticated user", Line: "linear auth whoami"},
+			commandline.Example{About: "Show the authenticated user as JSON", Line: "linear auth whoami --json"},
+		}},
+	}, Examples: []commandline.Example{commandline.Example{About: "Authenticate using a Linear API key", Line: "linear auth"}}}
 }
 
-func commands() flag.Root[Invocation, DuplicateFlag] {
-	flag.Root[Invocation, DuplicateFlag]{Name: "linear", Usage: "Manage Linear issues, teams, projects, and authentication", Version: Some[string]{Value: "linear v0.7.0"}, Commands: []flag.Command[Invocation, DuplicateFlag]{
-		flag.Group("auth", "Authenticate with Linear", []flag.Command[Invocation, DuplicateFlag]{leaf("whoami", "auth whoami", "Show the authenticated Linear user", []string{"  # Show the authenticated user", "  linear auth whoami", "  # Show the authenticated user as JSON", "  linear auth whoami --json"}, []flag.Flag{asJson}, []flag.ArgSpec{})}),
-		flag.Group("team", "Manage Linear teams", []flag.Command[Invocation, DuplicateFlag]{leaf("list", "team list", "List Linear teams", []string{"  # List all teams", "  linear team list", "  # List all teams as JSON", "  linear team list --json"}, []flag.Flag{asJson}, []flag.ArgSpec{})}),
-		flag.Group("project", "Manage Linear projects", []flag.Command[Invocation, DuplicateFlag]{leaf("list", "project list", "List Linear projects", []string{"  # List all projects", "  linear project list", "  # List all projects as JSON", "  linear project list --json"}, []flag.Flag{asJson}, []flag.ArgSpec{})}),
-		flag.Group("issue", "Read and mutate Linear issues", []flag.Command[Invocation, DuplicateFlag]{
-			leaf("list", "issue list", "List issues assigned to the authenticated user", []string{"  # List assigned issues as JSON", "  linear issue list --json", "  # List up to ten started issues", "  linear issue list --state started --limit 10 --json"}, []flag.Flag{asJson, stateFlag, limitFlag}, []flag.ArgSpec{}),
-			leaf("view", "issue view", "Read one or more issues", []string{"  # Read one issue as JSON", "  linear issue view ENG-123 --json", "  # Read several issues with comments", "  linear issue view ENG-123 ENG-124 --comments --json", "  # Choose an issue interactively", "  linear issue view --interactive"}, []flag.Flag{asJson, interactiveFlag, commentsFlag, childrenFlag, relationsFlag}, []flag.ArgSpec{idsArg}),
-			leaf("files", "issue files", "List files uploaded to an issue's description and comments", []string{"  # List uploads as JSON", "  linear issue files ENG-123 --json", "  # Save every upload under its Markdown name", "  linear issue files ENG-123 --download --output-dir ./files --json"}, []flag.Flag{asJson, downloadFlag, outputDirFlag, overwriteFlag}, []flag.ArgSpec{idArg}),
-			leaf("start", "issue start", "Move an issue to its team's started state", []string{"  # Validate and preview the state change", "  linear issue start ENG-123 --dry-run", "  # Start an issue and return the result as JSON", "  linear issue start ENG-123 --json"}, []flag.Flag{asJson, interactiveFlag, dryRunFlag}, []flag.ArgSpec{idArg}),
-			leaf("create", "issue create", "Create an issue interactively or from flags", []string{"  # Validate and preview a non-interactive creation", "  linear issue create --team ENG --title \"Title\" --dry-run", "  # Create an issue and return it as JSON", "  linear issue create --team ENG --title \"Title\" --json", "  # Create with prompts", "  linear issue create --interactive"}, []flag.Flag{asJson, interactiveFlag, dryRunFlag, titleFlag, descriptionFlag, teamFlag, parentFlag, projectFlag, priorityFlag}, []flag.ArgSpec{}),
-			leaf("comment", "issue comment", "Add a Markdown comment to an issue", []string{"  # Preview a comment without sending it", "  linear issue comment ENG-123 --body \"Ready\" --dry-run", "  # Create a comment and return its URL", "  linear issue comment ENG-123 --body \"Ready\" --json"}, []flag.Flag{asJson, dryRunFlag, bodyFlag}, []flag.ArgSpec{idArg}),
-		}),
-		flag.Group("file", "Download files uploaded to Linear", []flag.Command[Invocation, DuplicateFlag]{leaf("download", "file download", "Download files uploaded to Linear with the configured credential", []string{"  # Save one upload and print its path as JSON", "  linear file download https://uploads.linear.app/... --output-dir ./files --json"}, []flag.Flag{asJson, outputDirFlag, overwriteFlag}, []flag.ArgSpec{urlsArg})}),
-		flag.Group("api", "Access the Linear GraphQL API", []flag.Command[Invocation, DuplicateFlag]{leaf("graphql", "api graphql", "Execute an authenticated Linear GraphQL operation", []string{"  # Run an inline GraphQL query", "  linear api graphql --query \"query { viewer { id name } }\"", "  # Run a GraphQL query from a file with variables", "  linear api graphql --query-file query.graphql --variables '{}'", "  # Explicitly authorize a raw GraphQL mutation", "  linear api graphql --query-file mutation.graphql --allow-mutation"}, []flag.Flag{queryFlag, queryFileFlag, variablesFlag, allowMutationFlag}, []flag.ArgSpec{})}),
-	}}
+func teamCommands() commandline.Command {
+	commandline.Group("team", "Manage Linear teams", "Use 'linear team list' to list teams. See --help for more.", []commandline.Command{
+		commandline.Command{Name: "list", About: "List Linear teams", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "List all teams", Line: "linear team list"},
+			commandline.Example{About: "List all teams as JSON", Line: "linear team list --json"},
+		}},
+	})
 }
 
-func enabled(f flag.RepeatedBoolFlag, v flag.Values) bool {
-	let items = f.Get(v)
-	len(items) > 0 && items[0]
+func projectCommands() commandline.Command {
+	commandline.Group("project", "Manage Linear projects", "Use 'linear project list' to list projects. See --help for more.", []commandline.Command{
+		commandline.Command{Name: "list", About: "List Linear projects", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "List all projects", Line: "linear project list"},
+			commandline.Example{About: "List all projects as JSON", Line: "linear project list --json"},
+		}},
+	})
 }
-func text(f flag.RepeatedStringFlag, v flag.Values, fallback string) string {
-	let items = f.Get(v)
-	if len(items) == 0 { fallback } else { items[0] }
+
+func issueCommands() commandline.Command {
+	commandline.Group("issue", "Read and mutate Linear issues", "Use 'linear issue list' to list issues. See --help for more.", []commandline.Command{
+		commandline.Command{Name: "list", About: "List issues assigned to the authenticated user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{stateFlag, limitFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "List assigned issues as JSON", Line: "linear issue list --json"},
+			commandline.Example{About: "List up to ten started issues", Line: "linear issue list --state started --limit 10 --json"},
+		}},
+		commandline.Command{Name: "view", About: "Read one or more issues", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier (repeat for bulk reads)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{asJson, interactiveFlag, commentsFlag, childrenFlag, relationsFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "Read one issue as JSON", Line: "linear issue view ENG-123 --json"},
+			commandline.Example{About: "Read several issues with comments", Line: "linear issue view ENG-123 ENG-124 --comments --json"},
+			commandline.Example{About: "Choose an issue interactively", Line: "linear issue view --interactive"},
+		}},
+		commandline.Command{Name: "start", About: "Move an issue to its team's started state", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.AtMostOne}}, Flags: []commandline.Flag{dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "Validate and preview the state change", Line: "linear issue start ENG-123 --dry-run"},
+			commandline.Example{About: "Start an issue and return the result as JSON", Line: "linear issue start ENG-123 --json"},
+		}},
+		commandline.Command{Name: "create", About: "Create an issue interactively or from flags", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{titleFlag, descriptionFlag, teamFlag, parentFlag, projectFlag, priorityFlag, dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "Validate and preview a non-interactive creation", Line: "linear issue create --team ENG --title \"Title\" --dry-run"},
+			commandline.Example{About: "Create an issue and return it as JSON", Line: "linear issue create --team ENG --title \"Title\" --json"},
+			commandline.Example{About: "Create with prompts", Line: "linear issue create --interactive"},
+		}},
+		commandline.Command{Name: "comment", About: "Add a Markdown comment to an issue", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{bodyFlag, dryRunFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "Preview a comment without sending it", Line: "linear issue comment ENG-123 --body \"Ready\" --dry-run"},
+			commandline.Example{About: "Create a comment and return its URL", Line: "linear issue comment ENG-123 --body \"Ready\" --json"},
+		}},
+		commandline.Command{Name: "files", About: "List files uploaded to an issue's description and comments", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{downloadFlag, outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "List uploads as JSON", Line: "linear issue files ENG-123 --json"},
+			commandline.Example{About: "Save every upload under its Markdown name", Line: "linear issue files ENG-123 --download --output-dir ./files --json"},
+		}},
+	})
 }
-func integer(f flag.RepeatedIntFlag, v flag.Values, fallback int) int {
-	let items = f.Get(v)
-	if len(items) == 0 { fallback } else { items[0] }
+
+func fileCommands() commandline.Command {
+	commandline.Group("file", "Download files uploaded to Linear", "Use 'linear file download <url>' to download an upload. See --help for more.", []commandline.Command{
+		commandline.Command{Name: "download", About: "Download files uploaded to Linear with the configured credential", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "url", About: "https://uploads.linear.app/... URL (repeat for several files)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "Save one upload and print its path as JSON", Line: "linear file download https://uploads.linear.app/... --output-dir ./files --json"},
+		}},
+	})
 }
-func present(f flag.RepeatedStringFlag, v flag.Values) bool { len(f.Get(v)) > 0 }
+
+func apiCommands() commandline.Command {
+	commandline.Group("api", "Access the Linear GraphQL API", "Use 'linear api graphql' for GraphQL operations not covered by typed commands.", []commandline.Command{
+		commandline.Command{Name: "graphql", About: "Execute an authenticated Linear GraphQL operation", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{queryFlag, queryFileFlag, variablesFlag, allowMutationFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "Run an inline GraphQL query", Line: "linear api graphql --query \"query { viewer { id name } }\""},
+			commandline.Example{About: "Run a GraphQL query from a file with variables", Line: "linear api graphql --query-file query.graphql --variables '{}'"},
+			commandline.Example{About: "Explicitly authorize a raw GraphQL mutation", Line: "linear api graphql --query-file mutation.graphql --allow-mutation"},
+		}},
+	})
+}

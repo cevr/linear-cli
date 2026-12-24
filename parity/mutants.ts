@@ -184,8 +184,8 @@ const mutants: Mutant[] = [
   {
     name: "query-file-loses-platform-detail",
     file: "cli/graphql.ergo",
-    from: 'return fileFailure(path, "realPath", absolute, platformKind(e.Text))',
-    to: 'return linear.InvalidInput{Message: "Could not read GraphQL query file " + path + strings.Repeat(absolute + e.Text, 0)}',
+    from: 'return fileFailure(path, "realPath", target, "NotFound")',
+    to: 'return linear.InvalidInput{Message: "Could not read GraphQL query file " + path + strings.Repeat(target, 0)}',
     pkg: "",
     guard: "regression-L3-file-0: parity mismatch",
     args: ["--regressions=L3", "--case=regression-L3-file-0"],
@@ -193,8 +193,8 @@ const mutants: Mutant[] = [
   {
     name: "query-file-realpath-denied-unknown",
     file: "cli/graphql.ergo",
-    from: 'if strings.Contains(reason, "permission denied") { return "PermissionDenied" }',
-    to: "",
+    from: 'return fileFailure(path, "realPath", target, "PermissionDenied")',
+    to: 'return fileFailure(path, "realPath", target, "Unknown")',
     pkg: "",
     guard: "regression-L3-file-6: parity mismatch",
     args: ["--regressions=L3", "--seed=1000", "--case=regression-L3-file-6"],
@@ -275,8 +275,8 @@ const mutants: Mutant[] = [
   {
     name: "root-version-undeclared",
     file: "cli/arguments.ergo",
-    from: `Version: Some[string]{Value: "linear v${packageVersion}"}`,
-    to: "Version: None",
+    from: `let version = "${packageVersion}"`,
+    to: `let version = ""`,
     pkg: "",
     guard: "root-version-undeclared: version differs",
     version: true,
@@ -543,7 +543,7 @@ const mutants: Mutant[] = [
   {
     name: "view-ignores-interactive",
     file: "cli/issue.ergo",
-    from: 'command == "view" && enabled(interactiveFlag, v)',
+    from: 'command == "view" && commandline.Enabled(v, interactiveFlag)',
     to: 'command == "view" && false',
     pkg: "",
     guard: "no-terminal refusal lost its message or status",

@@ -1,0 +1,293 @@
+import json
+import math
+import slices
+import strings
+
+// Run is a command to run; Say is text to print instead, with status 0.
+type Run { Path string, Values Values }
+type Say { Text string }
+type Parsed = Run | Say
+
+// Refused is a command line that is not one of the tree's: the help of the
+// command it reached, and what is wrong.
+type Refused { Help string, Text string }
+
+// Problem is one thing wrong. Problems of one kind are told together.
+type Problem { Kind string, Text string }
+
+// Operand is a word; Mark is a flag as written, with the value after its "=".
+type Operand { Text string }
+type Mark { Name string, Raw string, Long bool, Value Option[string] }
+type Token = Operand | Mark
+
+type NegativeNumber string where matches(it, `-([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?`)
+
+func negative(arg string) bool {
+	let _ = ParseNegativeNumber(arg) catch {
+	case _:
+		return false
+	}
+	true
+}
+
+// tokens reads the words before "--".
+func tokens(args []string) []Token {
+	let mut out = []Token{}
+	for arg in args {
+		let equal = strings.Index(arg, "=")
+		if !strings.HasPrefix(arg, "-") || arg == "-" || negative(arg) || strings.HasPrefix(arg, "--=") {
+			out = out.Append(Operand{Text: arg})
+		} else if strings.HasPrefix(arg, "--") {
+			if equal < 0 { out = out.Append(Mark{Name: arg[2:], Raw: arg, Long: true, Value: None}) } else { out = out.Append(Mark{Name: arg[2:equal], Raw: arg, Long: true, Value: Some[string]{Value: arg[equal+1:]}}) }
+		} else {
+			// -abc is -a -b -c, and a value belongs to the last.
+			let letters = strings.Split(if equal < 0 { arg[1:] } else { arg[1:equal] }, "")
+			for i, letter in letters {
+				let value Option[string] = if equal >= 0 && i == len(letters)-1 { Some[string]{Value: arg[equal+1:]} } else { None }
+				out = out.Append(Mark{Name: letter, Raw: "-" + letter, Long: false, Value: value})
+			}
+		}
+	}
+	out
+}
+
+let helpFlag = Flag{Name: "help", Alias: "h", Kind: Switch, About: "Show help information", Required: false}
+let versionFlag = Flag{Name: "version", Alias: "v", Kind: Switch, About: "Show version information", Required: false}
+
+// Found is the flag a mark names, or its "no-" form.
+type Found { Flag Flag, Negated bool }
+
+func find(flags []Flag, m Mark) Option[Found] {
+	for f in flags { if f.Name == m.Name { return Some[Found]{Value: Found{Flag: f, Negated: false}} } }
+	if m.Long {
+		for f in flags { if f.Kind == Switch && "no-"+f.Name == m.Name { return Some[Found]{Value: Found{Flag: f, Negated: true}} } }
+	}
+	for f in flags { if f.Alias != "" && f.Alias == m.Name { return Some[Found]{Value: Found{Flag: f, Negated: false}} } }
+	None
+}
+
+func invalid(f Flag, value string, expectation string) Problem {
+	if value == "" { return Problem{Kind: "InvalidValue", Text: "Missing value for flag --" + f.Name + ". " + expectation} }
+	Problem{Kind: "InvalidValue", Text: "Invalid value for flag --" + f.Name + ": \"" + value + "\". " + expectation}
+}
+
+// Taken is a flag's value and how many words after the flag it used.
+type Taken { Text string, Words int }
+
+// ahead is the word after a flag when it can be the flag's value.
+func ahead(f Flag, next []Token) Option[string] {
+	if len(next) == 0 { return None }
+	match next[0] {
+	case Operand as o:
+		if f.Kind != Switch || literal(o.Text) { Some[string]{Value: o.Text} } else { None }
+	case Mark:
+		None
+	}
+}
+
+// take reads found's value: after "=", else the next word.
+func take(found Found, m Mark, next []Token) Taken fails Problem {
+	let written = match m.Value {
+	case Some[string]:
+		m.Value
+	case None:
+		ahead(found.Flag, next)
+	}
+	match written {
+	case Some[string] as v:
+		if found.Negated { return invalid(found.Flag, v.Value, "Expected: omit the value and use "+m.Raw+" by itself to set --"+found.Flag.Name+" to false") }
+		Taken{Text: v.Value, Words: if m.Value == None { 1 } else { 0 }}
+	case None:
+		if found.Flag.Kind != Switch { return invalid(found.Flag, "", "Expected: "+typed(found.Flag.Kind)) }
+		Taken{Text: if found.Negated { "false" } else { "true" }, Words: 0}
+	}
+}
+
+// distance is how many letters to add, drop or change to turn a into b.
+func distance(a string, b string) int {
+	let from = strings.Split(a, "")
+	let to = strings.Split(b, "")
+	let mut row = []int{}
+	for j in 0..len(to)+1 { row = row.Append(j) }
+	for i, x in from {
+		let mut next = []int{i + 1}
+		for j, y in to {
+			let change = if x == y { 0 } else { 1 }
+			next = next.Append(math.Min(math.Min(row[j+1]+1, next[j]+1), row[j]+change))
+		}
+		row = next
+	}
+	row[len(to)]
+}
+
+// DistanceIsAMetric: a word is at distance 0 from itself only, either way
+// round, and one letter more is one step.
+law DistanceIsAMetric(a string, b string) {
+	distance(a, a) == 0 && distance(a, b) == distance(b, a) && (distance(a, b) == 0) == (a == b) && distance(a, a+"x") == 1
+}
+
+// suggestion is the "Did you mean this?" text: the nearest names, when two
+// steps or fewer away.
+func suggestion(word string, names []string, shown func(string) string) string {
+	let mut best = 3
+	let mut near = []string{}
+	for name in names {
+		let d = distance(word, name)
+		if d < best {
+			best = d
+			near = []string{}
+		}
+		if d == best && d <= 2 { near = near.Append("\n    " + shown(name)) }
+	}
+	if len(near) == 0 { "" } else { "\n\n  Did you mean this?" + strings.Join(near, "") }
+}
+
+func unrecognized(m Mark, flags []Flag, path string) Problem {
+	let mut names = []string{}
+	for f in flags {
+		names = names.Append(f.Name)
+		if f.Kind == Switch { names = names.Append("no-" + f.Name) }
+		if f.Alias != "" { names = names.Append(f.Alias) }
+	}
+	let shown = func(name string) string { if len(name) == 1 { "-" + name } else { "--" + name } }
+	Problem{Kind: "UnrecognizedOption", Text: "Unrecognized flag: " + (if m.Long { "--" } else { "-" }) + m.Name + " in command " + path + suggestion(m.Name, names, shown)}
+}
+
+func unknown(word string, commands []Command, path string) Problem {
+	let mut names = []string{}
+	for c in commands { names = names.Append(c.Name) }
+	Problem{Kind: "UnknownSubcommand", Text: "Unknown subcommand \"" + word + "\" for \"" + path + "\"" + suggestion(word, names, func(name string) string { name })}
+}
+
+func refused(path string, c Command, problems []Problem) Refused {
+	if len(problems) == 1 { return Refused{Help: Help(path, c), Text: "\nERROR\n  " + problems[0].Text} }
+	let mut kinds = []string{}
+	for p in problems { if !slices.Contains(kinds, p.Kind) { kinds = kinds.Append(p.Kind) } }
+	let mut text = "\nERRORS"
+	for kind in kinds { for p in problems { if p.Kind == kind { text = text + "\n  " + p.Text } } }
+	Refused{Help: Help(path, c), Text: text}
+}
+
+// single is the one text of a flag given at most once, checked for its kind.
+func single(f Flag, texts []string) string fails Problem {
+	if len(texts) > 1 { return invalid(f, "\(len(texts)) occurrences", "Expected: at most 1 value") }
+	let text = texts[0]
+	match f.Kind {
+	case Switch:
+		if !literal(text) { return invalid(f, text, "Expected \"true\" | \"yes\" | \"on\" | \"1\" | \"y\" | \"false\" | \"no\" | \"off\" | \"0\" | \"n\"") }
+	case Whole:
+		let _ = whole(text) catch {
+		case NotWhole as n:
+			return invalid(f, text, "Expected "+n.Expected)
+		}
+	case Word:
+	}
+	text
+}
+
+// values checks the operands and then each flag, in the order declared.
+func values(c Command, texts Map[string, []string], operands []string) Values fails Problem {
+	let mut rest = len(operands)
+	for a in c.Arguments {
+		match a.Count {
+		case One:
+			if rest == 0 { return Problem{Kind: "MissingArgument", Text: "Missing required argument: " + a.Name} }
+			rest = rest - 1
+		case AtMostOne:
+			rest = math.Max(rest-1, 0)
+		case AnyNumber:
+			rest = 0
+		}
+	}
+	let mut flags = Map[string, string]{}
+	for f in c.Flags {
+		match texts.Get(f.Name) {
+		case Some[[]string] as given:
+			flags[f.Name] = try single(f, given.Value)
+		case None:
+			if f.Required { return Problem{Kind: "MissingOption", Text: "Missing required flag: --" + f.Name} }
+		}
+	}
+	if rest > 0 {
+		let mut quoted = []string{}
+		for word in operands[len(operands)-rest:] { quoted = quoted.Append(json.Encode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, word)) }
+		return Problem{Kind: "UnexpectedArgument", Text: "Unexpected positional " + (if rest == 1 { "argument" } else { "arguments" }) + ": " + strings.Join(quoted, ", ")}
+	}
+	Values{flags: flags, operands: operands}
+}
+
+// Parse reads args against root. --help and --version are read at any place,
+// before any other flag is judged.
+func Parse(root Command, version string, args []string) Parsed fails Refused {
+	let split = slices.Index(args, "--")
+	let trailing = if split < 0 { []string{} } else { args[split+1:] }
+	let words = tokens(if split < 0 { args } else { args[:split] })
+	let mut command = root
+	let mut path = root.Name
+	let mut texts = Map[string, []string]{}
+	let mut asked = Map[string, []string]{}
+	let mut operands = []string{}
+	let mut problems = []Problem{}
+	let mut at = 0
+	for at < len(words) {
+		let word = words[at]
+		at = at + 1
+		match word {
+		case Operand as o:
+			let below = slices.Find(command.Commands, func(c Command) bool { c.Name == o.Text })
+			if len(operands) > 0 || len(command.Commands) == 0 {
+				operands = operands.Append(o.Text)
+				continue
+			}
+			match below {
+			case Some[Command] as c:
+				command = c.Value
+				path = path + " " + c.Value.Name
+			case None:
+				problems = problems.Append(unknown(o.Text, command.Commands, path))
+				operands = operands.Append(o.Text)
+			}
+		case Mark as m:
+			let everywhere = find([]Flag{helpFlag, versionFlag}, m)
+			let found = match find(command.Flags, m) {
+			case Some[Found] as f:
+				Some[Found]{Value: f.Value}
+			case None:
+				everywhere
+			}
+			match found {
+			case None:
+				problems = problems.Append(unrecognized(m, command.Flags, path))
+			case Some[Found] as f:
+				let taken = take(f.Value, m, words[at:]) catch {
+				case Problem as p:
+					problems = problems.Append(p)
+					continue
+				}
+				at = at + taken.Words
+				let name = f.Value.Flag.Name
+				if name == "help" || name == "version" { asked[name] = asked.Get(name).GetOr([]string{}).Append(taken.Text) } else { texts[name] = texts.Get(name).GetOr([]string{}).Append(taken.Text) }
+			}
+		}
+	}
+	for f in []Flag{helpFlag, versionFlag} {
+		match asked.Get(f.Name) {
+		case Some[[]string] as given:
+			let _ = single(f, given.Value) catch {
+			case Problem as p:
+				return refused(path, command, []Problem{p})
+			}
+			return Say{Text: if f.Name == "help" { Help(path, command) } else { root.Name + " v" + version }}
+		case None:
+		}
+	}
+	if len(problems) > 0 { return refused(path, command, problems) }
+	for word in trailing { operands = operands.Append(word) }
+	let read = values(command, texts, operands) catch {
+	case Problem as p:
+		return refused(path, command, []Problem{p})
+	}
+	if path == root.Name { return Say{Text: Help(path, command)} }
+	if command.Hint != "" { return Say{Text: command.Hint} }
+	Run{Path: path[len(root.Name)+1:], Values: read}
+}

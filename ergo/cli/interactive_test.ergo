@@ -3,11 +3,11 @@ import fs
 import fstest
 import http
 import io
+import linearport/commandline
 import linearport/credential
 import linearport/graphqlhttp
 import linearport/linear
 import linearport/memory
-import os
 import prompt
 import strings
 import term
@@ -54,15 +54,15 @@ func ran(issues []linear.Details, teams []linear.Team, keys []term.Key, args []s
 }
 
 func attempt(args []string) string needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.Uploads | io.Stdout | io.Stderr | term.Terminal | fs.Files | fs.Writes {
-	let parsed = invocation(args) catch {
-	case os.Exit as e:
-		return "exit: " + e.Message
+	let parsed = commandline.Parse(root(), version, args) catch {
+	case commandline.Refused as e:
+		return "exit: " + e.Text
 	}
 	match parsed {
-	case None:
+	case commandline.Say:
 		return "no command"
-	case Some[Invocation] as p:
-		dispatch(p.Value.Command, p.Value.Values) catch {
+	case commandline.Run as p:
+		dispatch(p.Path, p.Values) catch {
 		case linear.InvalidInput as e:
 			return "invalid: " + e.Message
 		case linear.NoIssues:

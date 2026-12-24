@@ -1,18 +1,18 @@
 import filepath
-import flag
 import fs
 import io
 import json
+import linearport/commandline
 import linearport/credential
 import linearport/graphql
 import linearport/linear
 import os
 import strings
 
-let queryFlag = flag.String("query", "", "GraphQL document").Repeated()
-let queryFileFlag = flag.String("query-file", "", "Read the GraphQL document from a file").Repeated()
-let variablesFlag = flag.String("variables", "{}", "GraphQL variables as a JSON object").Repeated()
-let allowMutationFlag = flag.Bool("allow-mutation", false, "Explicitly authorize a raw GraphQL mutation").Repeated()
+let queryFlag = commandline.Flag{Name: "query", Alias: "", Kind: commandline.Word, About: "GraphQL document", Required: false}
+let queryFileFlag = commandline.Flag{Name: "query-file", Alias: "", Kind: commandline.Word, About: "Read the GraphQL document from a file", Required: false}
+let variablesFlag = commandline.Flag{Name: "variables", Alias: "", Kind: commandline.Word, About: "GraphQL variables as a JSON object", Required: false}
+let allowMutationFlag = commandline.Flag{Name: "allow-mutation", Alias: "", Kind: commandline.Switch, About: "Explicitly authorize a raw GraphQL mutation", Required: false}
 
 // Workspace is the folder a query file must be in: its path, and a path
 // with every symbolic link in it resolved.
@@ -73,18 +73,18 @@ func workspaceQuery(path string) string fails linear.InvalidInput needs fs.Files
 	text
 }
 
-func apiGraphQL(v flag.Values) fails os.Exit | linear.InvalidInput | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.RawGraphQL | io.Stdout | fs.Files | Workspace {
-	if present(queryFlag, v) && present(queryFileFlag, v) { return linear.InvalidInput{Message: "Use exactly one of --query or --query-file"} }
-	if !present(queryFlag, v) && !present(queryFileFlag, v) { return linear.InvalidInput{Message: "--query or --query-file is required"} }
-	let documentText = if present(queryFlag, v) { text(queryFlag, v, "") } else { try workspaceQuery(text(queryFileFlag, v, "")) }
+func apiGraphQL(v commandline.Values) fails os.Exit | linear.InvalidInput | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.RawGraphQL | io.Stdout | fs.Files | Workspace {
+	if commandline.Has(v, queryFlag) && commandline.Has(v, queryFileFlag) { return linear.InvalidInput{Message: "Use exactly one of --query or --query-file"} }
+	if !commandline.Has(v, queryFlag) && !commandline.Has(v, queryFileFlag) { return linear.InvalidInput{Message: "--query or --query-file is required"} }
+	let documentText = if commandline.Has(v, queryFlag) { commandline.Text(v, queryFlag, "") } else { try workspaceQuery(commandline.Text(v, queryFileFlag, "")) }
 	if linear.TextUnits(documentText) > 1000000 { return linear.InvalidInput{Message: "GraphQL documents cannot exceed 1000000 characters"} }
-	let variablesText = text(variablesFlag, v, "{}")
+	let variablesText = commandline.Text(v, variablesFlag, "{}")
 	if linear.TextUnits(variablesText) > 1000000 { return linear.InvalidInput{Message: "--variables cannot exceed 1000000 characters"} }
 	let document = graphql.Parse(documentText) catch {
 	case graphql.InvalidDocument as e:
 		return linear.InvalidInput{Message: "Invalid GraphQL document: " + e.Message}
 	}
-	if graphql.IsMutation(document) && !enabled(allowMutationFlag, v) { return linear.InvalidInput{Message: "Raw GraphQL mutations require explicit authorization with --allow-mutation. Preview and inspect the document before retrying."} }
+	if graphql.IsMutation(document) && !commandline.Enabled(v, allowMutationFlag) { return linear.InvalidInput{Message: "Raw GraphQL mutations require explicit authorization with --allow-mutation. Preview and inspect the document before retrying."} }
 	let variables = json.Decode(json.Codec[json.Value]{MaxBytes: 4000000, MaxDepth: 128}, variablesText) catch {
 	case _:
 		return linear.InvalidInput{Message: "--variables must be a JSON object: SchemaError(Expected a valid JSON string)"}

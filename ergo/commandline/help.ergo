@@ -1,0 +1,73 @@
+import math
+import strings
+
+type Row { Left string, Right string }
+
+// table aligns the right column; cap is the widest the left one is made for.
+func table(rows []Row, cap int) string {
+	let mut widest = 0
+	for r in rows { widest = math.Max(widest, len(r.Left)) }
+	let column = math.Min(widest+4, cap)
+	let mut lines = []string{}
+	for r in rows { lines = lines.Append("  " + padded(r.Left, math.Max(column, len(r.Left)+1)) + r.Right) }
+	strings.Join(lines, "\n")
+}
+
+let noCap = 1000
+
+func flagTable(flags []Flag) string {
+	let mut rows = []Row{}
+	for f in flags {
+		let alias = if f.Alias == "" { "" } else { ", -" + f.Alias }
+		let kind = if f.Kind == Switch { "" } else { " " + typed(f.Kind) }
+		rows = rows.Append(Row{Left: "--" + f.Name + alias + kind, Right: f.About})
+	}
+	table(rows, noCap)
+}
+
+func usage(path string, c Command) string {
+	let mut line = path
+	if len(c.Commands) > 0 { line = line + " <subcommand>" }
+	line = line + " [flags]"
+	for a in c.Arguments {
+		line = line + match a.Count {
+		case One:
+			" <" + a.Name + ">"
+		case AtMostOne:
+			" [<" + a.Name + ">]"
+		case AnyNumber:
+			" [<" + a.Name + "...>]"
+		}
+	}
+	line
+}
+
+// Help is the help of the command c at path, in the original's layout.
+func Help(path string, c Command) string {
+	let mut out = []string{"DESCRIPTION", "  " + c.About, "", "USAGE", "  " + usage(path, c), ""}
+	if len(c.Arguments) > 0 {
+		let mut rows = []Row{}
+		for a in c.Arguments {
+			let name = if a.Count == AnyNumber { a.Name + "..." } else { a.Name }
+			rows = rows.Append(Row{Left: name + " string", Right: a.About + (if a.Count == One { "" } else { " (optional)" })})
+		}
+		out = out.Append("ARGUMENTS").Append(table(rows, 25)).Append("")
+	}
+	if len(c.Flags) > 0 { out = out.Append("FLAGS").Append(flagTable(c.Flags)).Append("") }
+	out = out.Append("GLOBAL FLAGS").Append(flagTable([]Flag{helpFlag, versionFlag}))
+	if len(c.Commands) > 0 {
+		let mut rows = []Row{}
+		for sub in c.Commands { rows = rows.Append(Row{Left: sub.Name, Right: sub.About}) }
+		out = out.Append("").Append("SUBCOMMANDS").Append(table(rows, 20))
+	} else if len(c.Examples) > 0 {
+		out = out.Append("")
+	}
+	if len(c.Examples) > 0 {
+		out = out.Append("EXAMPLES")
+		for i, e in c.Examples {
+			if i > 0 { out = out.Append("") }
+			out = out.Append("  # " + e.About).Append("  " + e.Line)
+		}
+	}
+	strings.Join(out, "\n")
+}

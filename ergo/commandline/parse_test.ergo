@@ -1,0 +1,49 @@
+import strings
+
+let sampleFlags = []Flag{
+	Flag{Name: "json", Alias: "", Kind: Switch, About: "JSON", Required: false},
+	Flag{Name: "limit", Alias: "n", Kind: Whole, About: "Count", Required: false},
+	Flag{Name: "title", Alias: "", Kind: Word, About: "Title", Required: false},
+}
+
+func sample() Command {
+	let show = Command{Name: "show", About: "Show one", Hint: "", Arguments: []Argument{Argument{Name: "id", About: "The id", Count: One}}, Flags: sampleFlags, Examples: []Example{}, Commands: []Command{}}
+	Group("tool", "A tool", "", []Command{Group("item", "Items", "Use show.", []Command{show})})
+}
+
+// told is what a command line comes to, in one text.
+func told(args []string) string {
+	let parsed = Parse(sample(), "1.0.0", args) catch {
+	case Refused as e:
+		return e.Text
+	}
+	match parsed {
+	case Say as s:
+		strings.Split(s.Text, "\n")[0]
+	case Run as r:
+		r.Path + " " + strings.Join(Operands(r.Values), ",") + " \(Enabled(r.Values, sampleFlags[0])) \(Integer(r.Values, sampleFlags[1], 20)) " + Text(r.Values, sampleFlags[2], "-")
+	}
+}
+
+// AnyTitleIsRead: a title written after "=" is read as it is, whatever it holds.
+law AnyTitleIsRead(title string) { told([]string{"item", "show", "a", "--title=" + title}) == "item show a false 20 "+title }
+
+test FlagsStandAnywhere {
+	assert told([]string{"item", "show", "a", "--json", "-n", "5"}) == "item show a true 5 -"
+	assert told([]string{"item", "show", "--json", "--limit=5", "a"}) == "item show a true 5 -"
+	assert told([]string{"item", "show", "--no-json", "--", "-a"}) == "item show -a false 20 -"
+}
+
+test HelpIsSaidNotRun {
+	assert told([]string{}) == "DESCRIPTION"
+	assert told([]string{"item", "show", "-h"}) == "DESCRIPTION"
+	assert told([]string{"item", "-v"}) == "tool v1.0.0"
+	assert told([]string{"item"}) == "Use show."
+}
+
+test RefusalNamesTheNearMiss {
+	assert told([]string{"item", "show"}) == "\nERROR\n  Missing required argument: id"
+	assert told([]string{"item", "shwo"}) == "\nERROR\n  Unknown subcommand \"shwo\" for \"tool item\"\n\n  Did you mean this?\n    show"
+	assert told([]string{"item", "show", "a", "--bogus", "-n"}) == "\nERRORS\n  Unrecognized flag: --bogus in command tool item show\n  Missing value for flag --limit. Expected: integer"
+	assert told([]string{"item", "show", "a", "-n", "1.5"}) == "\nERROR\n  Invalid value for flag --limit: \"1.5\". Expected an integer"
+}

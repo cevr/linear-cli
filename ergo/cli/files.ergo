@@ -1,16 +1,15 @@
-import flag
 import fs
 import io
 import json
+import linearport/commandline
 import linearport/credential
 import linearport/files
 import linearport/linear
 import os
 
-let outputDirFlag = flag.String("output-dir", ".", "Directory to save files in; created when missing").Repeated().WithAlias("o")
-let overwriteFlag = flag.Bool("overwrite", false, "Replace files that already exist in the output directory").Repeated()
-let downloadFlag = flag.Bool("download", false, "Save every listed file into --output-dir").Repeated()
-let urlsArg = flag.Remaining("url", "https://uploads.linear.app/... URL (repeat for several files)")
+let outputDirFlag = commandline.Flag{Name: "output-dir", Alias: "o", Kind: commandline.Word, About: "Directory to save files in; created when missing", Required: false}
+let overwriteFlag = commandline.Flag{Name: "overwrite", Alias: "", Kind: commandline.Switch, About: "Replace files that already exist in the output directory", Required: false}
+let downloadFlag = commandline.Flag{Name: "download", Alias: "", Kind: commandline.Switch, About: "Save every listed file into --output-dir", Required: false}
 
 type WireSaved { Url string, Path string, Bytes int, ContentType json.Optional[string] }
 
@@ -24,17 +23,17 @@ func printSaved(saved []files.Saved, asJson bool) needs io.Stdout {
 	for s in saved { io.Stdout.Println("Saved " + s.Path + " (\(s.Bytes) bytes)") }
 }
 
-func fileDownload(v flag.Values) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Uploads | fs.Files | fs.Writes | io.Stdout {
-	let urls = flag.Rest(v)
+func fileDownload(v commandline.Values) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Uploads | fs.Files | fs.Writes | io.Stdout {
+	let urls = commandline.Operands(v)
 	if len(urls) == 0 { return linear.InvalidInput{Message: "Upload URL required. Usage: linear file download https://uploads.linear.app/... --json"} }
 	let mut requests = []files.Request{}
 	for url in urls { requests = requests.Append(files.Request{Url: try linear.ParseUploadURL(url), LinkName: None}) }
-	printSaved(try files.Save(requests, text(outputDirFlag, v, "."), enabled(overwriteFlag, v)), enabled(asJson, v))
+	printSaved(try files.Save(requests, commandline.Text(v, outputDirFlag, "."), commandline.Enabled(v, overwriteFlag)), commandline.Enabled(v, asJson))
 }
 
 // downloadIssueFiles saves the files issue files lists, each under its link name.
-func downloadIssueFiles(listed []IssueFile, v flag.Values) fails linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Uploads | fs.Files | fs.Writes | io.Stdout {
+func downloadIssueFiles(listed []IssueFile, v commandline.Values) fails linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Uploads | fs.Files | fs.Writes | io.Stdout {
 	let mut requests = []files.Request{}
 	for file in listed { requests = requests.Append(files.Request{Url: try linear.ParseUploadURL(file.Url), LinkName: Some[string]{Value: file.Name}}) }
-	printSaved(try files.Save(requests, text(outputDirFlag, v, "."), enabled(overwriteFlag, v)), enabled(asJson, v))
+	printSaved(try files.Save(requests, commandline.Text(v, outputDirFlag, "."), commandline.Enabled(v, overwriteFlag)), commandline.Enabled(v, asJson))
 }

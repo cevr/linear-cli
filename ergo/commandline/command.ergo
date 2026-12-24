@@ -1,0 +1,107 @@
+// Package command reads a command line as the original's Effect CLI does and
+// prints its help: a tree of commands, their flags and their arguments.
+import strconv
+import strings
+
+type Kind = Switch{} | Word{} | Whole{}
+type Count = One{} | AtMostOne{} | AnyNumber{}
+
+type Flag { Name string, Alias string, Kind Kind, About string, Required bool }
+type Argument { Name string, About string, Count Count }
+
+// Command is one level of the tree. Hint is the line a group prints when no
+// command of it is named; a group with no Hint is run, or shows its help.
+type Command {
+	Name      string,
+	About     string,
+	Hint      string,
+	Arguments []Argument,
+	Flags     []Flag,
+	Examples  []Example,
+	Commands  []Command,
+}
+type Example { About string, Line string }
+
+// Group is a command that only holds others.
+func Group(name string, about string, hint string, commands []Command) Command {
+	Command{Name: name, About: about, Hint: hint, Arguments: []Argument{}, Flags: []Flag{}, Examples: []Example{}, Commands: commands}
+}
+
+// Values is what a command line gives its command: each flag's one text, by
+// the flag's name, and the operands.
+type Values { flags Map[string, string], operands []string }
+
+func Operands(v Values) []string            { v.operands }
+func Given(v Values, f Flag) Option[string] { v.flags.Get(f.Name) }
+func Has(v Values, f Flag) bool             { Given(v, f) != None }
+
+func Text(v Values, f Flag, fallback string) string {
+	match Given(v, f) {
+	case Some[string] as t:
+		t.Value
+	case None:
+		fallback
+	}
+}
+
+func Enabled(v Values, f Flag) bool { truth(Text(v, f, "false")) }
+
+func Integer(v Values, f Flag, fallback int) int {
+	match Given(v, f) {
+	case Some[string] as t:
+		whole(t.Value) catch {
+		case NotWhole:
+			fallback
+		}
+	case None:
+		fallback
+	}
+}
+
+func truth(text string) bool   { text == "true" || text == "yes" || text == "on" || text == "1" || text == "y" }
+func literal(text string) bool { truth(text) || text == "false" || text == "no" || text == "off" || text == "0" || text == "n" }
+
+// Decimal is a finite number as the original writes one.
+type Decimal string where matches(it, `[+-]?([0-9]+(\.[0-9]+)?|\.[0-9]+)([eE][+-]?[0-9]+)?`)
+type NotWhole { Expected string }
+
+// whole is text as an integer a double holds exactly.
+func whole(text string) int fails NotWhole {
+	let decimal = ParseDecimal(text) catch {
+	case _:
+		return NotWhole{Expected: "a string representing a finite number"}
+	}
+	let number = strconv.ParseFloat(string(decimal)) catch {
+	case _:
+		return NotWhole{Expected: "an integer"}
+	}
+	if number > 9007199254740991.0 || number < -9007199254740991.0 || float64(int(number)) != number { return NotWhole{Expected: "an integer"} }
+	int(number)
+}
+
+// WholeReadsWhatItPrints: every integer a double holds exactly is read back.
+law WholeReadsWhatItPrints(n int) {
+	let bounded = n % 9007199254740991
+	let back = whole("\(bounded)") catch {
+	case NotWhole:
+		return false
+	}
+	back == bounded
+}
+
+// typed is the name help and a usage error give a flag's value.
+func typed(k Kind) string {
+	match k {
+	case Switch:
+		"boolean"
+	case Word:
+		"string"
+	case Whole:
+		"integer"
+	}
+}
+
+func padded(text string, width int) string {
+	if len(text) >= width { return text }
+	text + strings.Repeat(" ", width-len(text))
+}

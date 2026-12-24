@@ -1,6 +1,6 @@
 import exec
-import flag
 import io
+import linearport/commandline
 import linearport/credential
 import linearport/linear
 import prompt
@@ -10,7 +10,7 @@ import term
 // A command asks a person only with --interactive (and auth, which always
 // asks). Each prompt draws on standard error, so standard output keeps only
 // the command's result. With no terminal a prompt fails NotInteractive.
-let interactiveFlag = flag.Bool("interactive", false, "Allow prompts when required input is missing").Repeated()
+let interactiveFlag = commandline.Flag{Name: "interactive", Alias: "", Kind: commandline.Switch, About: "Allow prompts when required input is missing", Required: false}
 
 let keyPage = "https://linear.app/settings/account/security"
 

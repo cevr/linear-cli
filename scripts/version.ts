@@ -8,12 +8,8 @@ const root = join(import.meta.dir, "..");
 const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const path = join(root, "ergo/cli/arguments.ergo");
 const source = await readFile(path, "utf8");
-const pattern = /Version: Some\[string\]\{Value: "linear v[^"]*"\}/g;
+const pattern = /^let version = "[^"]*"$/gm;
 const found = source.match(pattern) ?? [];
-if (found.length !== 1)
-  throw new Error(`${path}: expected one root Version, found ${found.length}`);
-await writeFile(
-  path,
-  source.replace(pattern, `Version: Some[string]{Value: "linear v${version}"}`),
-);
+if (found.length !== 1) throw new Error(`${path}: expected one version, found ${found.length}`);
+await writeFile(path, source.replace(pattern, `let version = "${version}"`));
 console.log(`linear v${version}`);
