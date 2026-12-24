@@ -3,12 +3,13 @@
 What the Ergo compiler could not do for this program, or said wrongly, at the pin in
 `ergo-toolchain.json` (darwin/arm64). The port has no `import go`, no `go.Foreign` and no `extern`.
 
-| Where                                                     | Gap                                                                                                                    |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `cmd/linear/main.ergo:47`                                 | 1. The native compiler cannot link a darwin program that runs `exec`, so linear ships by the Go route there            |
-| `cli/issue.ergo:93`                                       | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                      |
-| `graphqlhttp/issue.ergo:62`                               | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value` |
-| `graphqlhttp/client.ergo:57`, `uploadhttp/upload.ergo:38` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                     |
+| Where                                                     | Gap                                                                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cmd/linear/main.ergo:47`                                 | 1. The native compiler cannot link a darwin program that runs `exec`, so linear cannot ship native there                                        |
+| `cli/issue.ergo:93`                                       | 2. The native compiler refuses a task that fails with more than one type; `Unread` wraps the four                                               |
+| `graphqlhttp/issue.ergo:62`                               | 3. The Go route cannot build a generic function that passes on its caller's codec; `items` reads pages as `json.Value`                          |
+| `graphqlhttp/client.ergo:57`, `uploadhttp/upload.ergo:38` | 4. Std `http` changed since the earlier pin: `Request` has `RawPath`, `ForOrigin` a third argument                                              |
+| `uploadhttp/upload.ergo:43`                               | 5. The native `SendURL` refuses a URL with a malformed percent escape, which the Go route sends; linear ships by the Go route on every platform |
 
 ## 1. Native darwin link: `_setrlimit`
 
@@ -130,4 +131,44 @@ func key(k string) http.Credential fails http.InvalidClient {
 }
 
 func main() {}
+```
+
+## 5. Native: `SendURL` refuses a malformed percent escape
+
+The Go route and the original send `/%.txt` as it is. The native `std/http/fetchremotenative.ergo:62`
+parses the whole URL with `url.Parse`, and names the origin as the fault, which is right here.
+`fetchlocalnative.ergo` has the web parse (`fetchWebParse`) that would accept it. On a native build five of the 60
+L4 parity cases fail for this alone: `regression-L4-upload-14`, `-17`, `-18`, `-24` and `-58`.
+
+```
+native: malformed: the URL must have an http(s) origin without user information
+go:     sent, and refused by the port
+```
+
+```ergo
+import http
+import io
+import os
+
+func main() needs os.Ambient {
+	let out = io.NewHost()
+	let origin = "http://127.0.0.1:9"
+	let net = http.NewNet(http.Origins{Values: []string{origin}}, http.Limits{MaxBodyBytes: 100, MaxHeaderBytes: 1000, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, http.Follow{MaxHops: 0}) catch {
+	case _:
+		return
+	}
+	let said = net.SendURL(http.URLRequest{URL: origin + "/%.txt", Method: "GET", Header: []http.Field{}, Credentials: []http.Credential{}, Body: ""}) catch {
+	case http.RequestFailed as f:
+		match f.Cause {
+		case http.Malformed as m:
+			out.Println("malformed: " + m.Reason)
+		case _:
+			out.Println("sent, and refused by the port")
+		}
+		return
+	case _:
+		return
+	}
+	out.Println("\(said.Status)")
+}
 ```

@@ -1,8 +1,7 @@
-// One Ergo program to one binary, by the native compiler when it can. That is
-// `ergo-self` beside the ergo that ERGO names (or PATH holds); ERGO_NATIVE names
-// another. When there is none, or it refuses the program, ergo's Go route builds
-// it, and the refusal is printed. So linear ships native from the first compiler
-// that links it (ergo/GAPS.md says what still refuses).
+// One Ergo program to one binary. ergo's Go route builds what ships. The native
+// compiler (`ergo-self`) builds it only when ERGO_NATIVE names that compiler,
+// until ergo/GAPS.md 1 and 5 are fixed: on macOS it cannot link linear, and its
+// http refuses an upload URL that the original downloads.
 import { spawnSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -36,9 +35,11 @@ export function compileNative(pkg: string, out: string, platform?: string): stri
 
 /** Builds pkg into out and says which route did. */
 export function compile(pkg: string, out: string, platform?: string): "native" | "go" {
-  const refusal = compileNative(pkg, out, platform);
-  if (refusal === undefined) return "native";
-  console.error(`${pkg}: ${refusal.slice(0, 300)}\n${pkg}: built by the Go route`);
+  if (process.env.ERGO_NATIVE) {
+    const refusal = compileNative(pkg, out, platform);
+    if (refusal === undefined) return "native";
+    console.error(`${pkg}: ${refusal.slice(0, 300)}\n${pkg}: built by the Go route`);
+  }
   const target = platform ? ["--platform", platform] : [];
   const done = spawnSync(ergo(), ["build", ...target, "-o", out, pkg], {
     cwd: root,

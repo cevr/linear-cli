@@ -78,7 +78,7 @@ const built = (name: string) => join(scratch, name);
 const refusal = compileNative("ergo/cmd/linear", built("measure-native"));
 const parityRefusal = compileNative("ergo/cmd/linear-parity", built("measure-parity-native"));
 if (parityRefusal !== undefined) throw new Error(`linear-parity: ${parityRefusal}`);
-process.env.ERGO_NATIVE = "/nonexistent/ergo-self";
+delete process.env.ERGO_NATIVE;
 for (const [pkg, out] of [
   ["ergo/cmd/linear", "measure-go"],
   ["ergo/cmd/linear-parity", "measure-parity-go"],
@@ -179,9 +179,10 @@ try {
   const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
   const route =
     refusal === undefined
-      ? "The native image is what ships here."
-      : `The Go route is what ships on this platform: the native compiler refuses \`linear\`
-(\`ergo-self build ergo/cmd/linear\`, see GAPS.md):
+      ? "The Go route is what ships. The native image waits on GAPS.md 5."
+      : `The Go route is what ships. The native compiler refuses \`linear\` on this platform
+(\`ergo-self build ergo/cmd/linear\`, GAPS.md 1), and its http refuses a URL the original
+downloads (GAPS.md 5):
 
 \`\`\`
 ${refusal.split("\n")[0]}
