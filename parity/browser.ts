@@ -72,13 +72,14 @@ const passed = {
   DISPLAY: ":7",
   LINEAR_OTHER: "kept",
 };
-const surroundings = `#!/bin/sh
-for name in HOME PATH ${Object.keys(passed).join(" ")}; do
-  eval "printf '%s=%s\\n' \$name \"\\$\$name\"" >> "$OPENED"
-done
-/usr/bin/env | /usr/bin/grep -e LINEAR_API_KEY -e synthetic- >> "$OPENED"
-exit 0
-`;
+const surroundings = [
+  "#!/bin/sh",
+  ...["HOME", "PATH", ...Object.keys(passed)].map(
+    (name) => `printf "%s\\n" "${name}=$${name}" >> "$OPENED"`,
+  ),
+  '/usr/bin/env | /usr/bin/grep -e LINEAR_API_KEY -e synthetic- >> "$OPENED"',
+  "exit 0\n",
+].join("\n");
 const cases = [
   ["open runs", await auth(record), { ran: `1\n${page}\n`, manual: false, asked: true }],
   [
