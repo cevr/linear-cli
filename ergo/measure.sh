@@ -7,4 +7,5 @@ cd "$(dirname "$0")/.."
 bun scripts/build.ts >&2
 table=$(bun parity/measure.ts)
 printf '%s\n' "$table" >ergo/MEASUREMENTS.md
+bunx oxfmt ergo/MEASUREMENTS.md
 cat ergo/MEASUREMENTS.md
