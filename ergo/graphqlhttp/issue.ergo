@@ -19,6 +19,12 @@ type IssueNode {
 	Assignee      json.Nullable[linear.Assignee],
 	Project       json.Nullable[linear.IssueProject],
 	Parent        json.Nullable[linear.Reference],
+	// The first page of each connection the command asked for.
+	Labels           json.Optional[Connection[linear.Label]],
+	Children         json.Optional[Connection[linear.Reference]],
+	Comments         json.Optional[Connection[CommentNode]],
+	Relations        json.Optional[Connection[RelationNode]],
+	InverseRelations json.Optional[Connection[RelationNode]],
 }
 type SummaryNode { Id string, Identifier string, Title string, Url string, BranchName string, Priority int, PriorityLabel string, State json.Nullable[linear.WorkflowState] }
 type IssueData { Issue IssueNode }
@@ -55,51 +61,100 @@ func MyIssues(c Client, state Option[string], limit int) []linear.Summary fails 
 	result
 }
 
-// All detail connections share one advancing-cursor traversal: items is every
-// node of the field as one JSON array, which the caller decodes as its type.
-// Aliasing gives every field the same page shape.
-func items(c Client, id linear.Selector, field string, fields string) json.Value fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+// connection is a detail connection of an issue: its field and what it asks of a node.
+type connection { Field string, Fields string }
+
+let labelItems = connection{Field: "labels", Fields: "id name"}
+let childItems = connection{Field: "children", Fields: referenceFields}
+let commentItems = connection{Field: "comments", Fields: "id body createdAt url user { id name }"}
+let outboundItems = connection{Field: "relations", Fields: "id type related: relatedIssue { " + referenceFields + " }"}
+let inboundItems = connection{Field: "inverseRelations", Fields: "id type related: issue { " + referenceFields + " }"}
+
+func page(of connection, cursor string) string {
+	of.Field + "(first: 50" + cursor + ") { nodes { " + of.Fields + " } pageInfo { hasNextPage endCursor } }"
+}
+
+// All detail connections share one advancing-cursor traversal: items is every node of the
+// connection as one JSON array, which the caller decodes as its type; the nodes after its
+// first page when the issue's own answer brought that one. Aliasing gives every field the
+// same page shape.
+func items(c Client, id linear.Selector, of connection, first Option[PageInfo]) json.Value fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
 	let mut cursor = ""
 	let mut result = []json.Value{}
+	let mut data = match first {
+	case None:
+		try itemsPage(c, id, of, cursor)
+	case Some[PageInfo] as p:
+		ItemsData{Issue: Items{Items: Connection[json.Value]{Nodes: []json.Value{}, PageInfo: p.Value}}}
+	}
 	for {
-		let data = try readAs[ItemsData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { items: "+field+"(first: 50"+cursor+") { nodes { "+fields+" } pageInfo { hasNextPage endCursor } } }"), "issue")
 		for n in data.Issue.Items.Nodes { result = result.Append(n) }
 		if !data.Issue.Items.PageInfo.HasNextPage { return json.Array{Items: result} }
 		let next = try after(data.Issue.Items.PageInfo)
 		if next == cursor { return linear.ApiError{Message: "pagination did not advance"} }
 		cursor = next
+		data = try itemsPage(c, id, of, cursor)
 	}
 }
 
+func itemsPage(c Client, id linear.Selector, of connection, cursor string) ItemsData fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+	try readAs[ItemsData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { items: "+page(of, cursor)+" }"), "issue")
+}
+
+func pageOf[T](first json.Optional[Connection[T]]) Option[PageInfo] {
+	match first {
+	case json.Absent:
+		None
+	case json.Present[Connection[T]] as p:
+		Some[PageInfo]{Value: p.Value.PageInfo}
+	}
+}
+
+func joined[T](first json.Optional[Connection[T]], rest []T) []T {
+	let mut all = match first {
+	case json.Absent:
+		return rest
+	case json.Present[Connection[T]] as p:
+		p.Value.Nodes
+	}
+	for n in rest { all = all.Append(n) }
+	all
+}
+
+// Issue asks for the issue and the first page of every connection in one request.
 func Issue(c Client, id linear.Selector, options linear.DetailsOptions) linear.Details fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
-	let data = try readAs[IssueData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { "+detailFields+" }"), "issue")
+	let mut wanted = detailFields + " " + page(labelItems, "")
+	if options.Children { wanted = wanted + " " + page(childItems, "") }
+	if options.Comments { wanted = wanted + " " + page(commentItems, "") }
+	if options.Relations { wanted = wanted + " " + page(outboundItems, "") + " " + page(inboundItems, "") }
+	let data = try readAs[IssueData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { "+wanted+" }"), "issue")
 	let n = data.Issue
-	let labels = try decodeValue[[]linear.Label](try items(c, id, "labels", "id name"))
+	let labels = joined[linear.Label](n.Labels, try decodeValue[[]linear.Label](try items(c, id, labelItems, pageOf[linear.Label](n.Labels))))
 	let mut children Option[[]linear.Reference] = None
-	if options.Children { children = Some[[]linear.Reference]{Value: try decodeValue[[]linear.Reference](try items(c, id, "children", referenceFields))} }
+	if options.Children { children = Some[[]linear.Reference]{Value: joined[linear.Reference](n.Children, try decodeValue[[]linear.Reference](try items(c, id, childItems, pageOf[linear.Reference](n.Children))))} }
 	let mut comments Option[[]linear.Comment] = None
 	if options.Comments {
-		let nodes = try decodeValue[[]CommentNode](try items(c, id, "comments", "id body createdAt url user { id name }"))
 		let mut rows = []linear.Comment{}
-		for row in nodes { rows = rows.Append(linear.Comment{Id: row.Id, Body: row.Body, CreatedAt: row.CreatedAt, Url: row.Url, Author: optional(row.User)}) }
+		for row in joined[CommentNode](n.Comments, try decodeValue[[]CommentNode](try items(c, id, commentItems, pageOf[CommentNode](n.Comments)))) { rows = rows.Append(linear.Comment{Id: row.Id, Body: row.Body, CreatedAt: row.CreatedAt, Url: row.Url, Author: optional(row.User)}) }
 		comments = Some[[]linear.Comment]{Value: rows}
 	}
 	let mut relations Option[[]linear.Relation] = None
 	if options.Relations {
-		let mut rows = []linear.Relation{}
-		for direction in []string{"outbound", "inbound"} {
-			let field = if direction == "outbound" { "relations" } else { "inverseRelations" }
-			let related = if direction == "outbound" { "relatedIssue" } else { "issue" }
-			let nodes = try decodeValue[[]RelationNode](try items(c, id, field, "id type related: "+related+" { "+referenceFields+" }"))
-			for row in nodes {
-				match row.Related {
-				case json.Null:
-				case json.NonNull[linear.Reference] as r:
-					rows = rows.Append(linear.Relation{Id: row.Id, Type: row.Type, Direction: direction, Issue: r.Value})
-				}
-			}
-		}
+		let mut rows = related("outbound", joined[RelationNode](n.Relations, try decodeValue[[]RelationNode](try items(c, id, outboundItems, pageOf[RelationNode](n.Relations)))))
+		for row in related("inbound", joined[RelationNode](n.InverseRelations, try decodeValue[[]RelationNode](try items(c, id, inboundItems, pageOf[RelationNode](n.InverseRelations))))) { rows = rows.Append(row) }
 		relations = Some[[]linear.Relation]{Value: rows}
 	}
 	linear.Details{Id: n.Id, Identifier: n.Identifier, Title: n.Title, Url: n.Url, BranchName: n.BranchName, Priority: linear.Priority{Value: n.Priority, Label: n.PriorityLabel}, State: optional(n.State), Description: optional(n.Description), Team: optional(n.Team), Assignee: optional(n.Assignee), Project: optional(n.Project), Parent: optional(n.Parent), Labels: labels, Children: children, Comments: comments, Relations: relations}
+}
+
+func related(direction string, nodes []RelationNode) []linear.Relation {
+	let mut rows = []linear.Relation{}
+	for row in nodes {
+		match row.Related {
+		case json.Null:
+		case json.NonNull[linear.Reference] as r:
+			rows = rows.Append(linear.Relation{Id: row.Id, Type: row.Type, Direction: direction, Issue: r.Value})
+		}
+	}
+	rows
 }
