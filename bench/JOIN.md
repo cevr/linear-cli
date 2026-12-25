@@ -45,6 +45,43 @@ asked for as before.
   create`, `team list` and escape-free `api graphql` make 68, 47 and 107 allocations more; the lists allocate about 10% more
   bytes; the binary is 132,944 bytes (1.5%) larger.
 
+## What stands above main
+
+Everything above compares with the two climbs. Against main (8e4a22429e), two counts are higher at the joined head. Both are declared, not fixed. `bun bench/run.ts main=PATH head=PATH --budget=go|native` holds the head to [budgets.json](budgets.json).
+
+**Peak memory of short commands, Go route.** Median KB. The first series is an independent one of 80 interleaved runs a side; the second is the median of five such series with this folder's harness.
+
+| Command               |  main |  head |      Rise | main, five series | head, five series |      Rise |
+| --------------------- | ----: | ----: | --------: | ----------------: | ----------------: | --------: |
+| `--version`           | 4,752 | 4,800 | 1.0% ±0.7 |             4,657 |             4,673 | 0.3% ±1.0 |
+| `issue view --help`   | 4,800 | 4,880 | 1.7% ±0.4 |             4,689 |             4,721 | 0.7% ±0.7 |
+| an unknown command    | 4,800 | 4,848 | 1.0% ±0.5 |             4,705 |             4,705 | 0.0% ±1.0 |
+| `team list`           | 5,104 | 5,200 | 1.9% ±0.7 |             5,025 |             5,025 | 0.0% ±0.3 |
+| `project list --json` | 5,024 | 5,176 | 3.0% ±0.7 |             5,009 |             5,025 | 0.3% ±0.6 |
+| `issue create`        | 5,312 | 5,360 | 0.9% ±0.7 |             5,217 |             5,233 | 0.3% ±0.9 |
+
+In the five series only `issue view --help` is above main each time, by 32 to 64 KB. The rise is one to a few pages of 16 KB, and single runs of one binary spread over about 25 pages. Cause, as far as found:
+
+- Most of the spread is the Go runtime's: with one processor (`GOMAXPROCS=1`) it falls to about 10 pages, and the mean rise to 9 to 44 KB. With its collector off, `--version` and the unknown command are not above main.
+- The rest does not follow the work done. Built one joined commit at a time, the peak goes up and down by up to 60 KB. aeca604 changes only code that `--version` never reaches, and moved its peak by 21 KB. So it is likely where the linker puts the data on pages (inferred). No single joined step accounts for it.
+
+Closing it would be tuning for the Go runtime, which this climb leaves alone.
+
+**Page faults, native route.** The first series is the independent one, 20 runs a side; its inputs differ a little from this folder's.
+
+| Command                   | main | head | Rise | main, here | head, here |  Rise |
+| ------------------------- | ---: | ---: | ---: | ---------: | ---------: | ----: |
+| `project list --json`     |  389 |  391 | 0.5% |        387 |        388 |  0.3% |
+| `issue list`, text        |  414 |  418 | 1.1% |        418 |        420 |  0.5% |
+| `issue list --json`       |  419 |  421 | 0.5% |        428 |        422 | -1.4% |
+| `issue view`, small       |  415 |  425 | 2.4% |            |            |       |
+| `issue view`, 40 comments |  433 |  439 | 1.4% |            |            |       |
+| `issue create`            |  407 |  417 | 2.5% |        407 |        416 |  2.2% |
+| `issue comment`           |  390 |  395 | 1.3% |        391 |        396 |  1.3% |
+| `issue start --dry-run`   |  406 |  415 | 2.2% |        458 |        449 | -2.0% |
+
+Part of it is the larger binary: with `main` emptied, the head takes 288 and main 283. The rest was not traced. Peak memory and instructions of these commands are not above main.
+
 ## Floors and what is left
 
 Instructions, on the native route: an empty C program 8.2 M, an empty Ergo program 12.9, this program with an empty

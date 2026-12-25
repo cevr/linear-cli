@@ -1,0 +1,91 @@
+{
+  "note": "measured is the median of five series, each interleaved with main (8e4a22429e) on darwin/arm64, 80 runs on the Go route and 40 on the native; error is the farthest a series was from it. Over budget: a median above measured * (1 + error). Footprint in bytes. Run main beside the build, as these were. JOIN.md says why some stand above main.",
+  "go": {
+    "version": {
+      "footprint": {
+        "main": 4768440,
+        "measured": 4784800,
+        "error": 0.0103
+      }
+    },
+    "issue-view-help": {
+      "footprint": {
+        "main": 4801160,
+        "measured": 4833976,
+        "error": 0.0068
+      }
+    },
+    "unknown": {
+      "footprint": {
+        "main": 4817544,
+        "measured": 4817568,
+        "error": 0.0102
+      }
+    },
+    "team-list": {
+      "footprint": {
+        "main": 5145248,
+        "measured": 5145272,
+        "error": 0.0032
+      }
+    },
+    "project-list": {
+      "footprint": {
+        "main": 5128864,
+        "measured": 5145272,
+        "error": 0.0064
+      }
+    },
+    "issue-create": {
+      "footprint": {
+        "main": 5341880,
+        "measured": 5358216,
+        "error": 0.0092
+      }
+    }
+  },
+  "native": {
+    "project-list": {
+      "faults": {
+        "main": 387,
+        "measured": 388,
+        "error": 0
+      }
+    },
+    "issue-list": {
+      "faults": {
+        "main": 428,
+        "measured": 422,
+        "error": 0
+      }
+    },
+    "issue-list-text": {
+      "faults": {
+        "main": 418,
+        "measured": 420,
+        "error": 0
+      }
+    },
+    "issue-create": {
+      "faults": {
+        "main": 407,
+        "measured": 416,
+        "error": 0
+      }
+    },
+    "issue-comment": {
+      "faults": {
+        "main": 391,
+        "measured": 396,
+        "error": 0
+      }
+    },
+    "issue-start-dry": {
+      "faults": {
+        "main": 458,
+        "measured": 449,
+        "error": 0.0067
+      }
+    }
+  }
+}

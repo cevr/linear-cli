@@ -74,6 +74,7 @@ export type Command = { name: string; args: string[]; exit: number; server: Serv
 export const commands: Command[] = [
   { name: "version", args: ["--version"], exit: 0, server: "world" },
   { name: "help", args: ["--help"], exit: 0, server: "world" },
+  { name: "issue-view-help", args: ["issue", "view", "--help"], exit: 0, server: "world" },
   {
     name: "issue-list",
     args: ["issue", "list", "--limit", "50", "--json"],
@@ -105,6 +106,18 @@ export const commands: Command[] = [
     server: "world",
   },
   {
+    name: "issue-comment",
+    args: ["issue", "comment", "ENG-123", "--body", "Ready", "--json"],
+    exit: 0,
+    server: "world",
+  },
+  {
+    name: "issue-start-dry",
+    args: ["issue", "start", "ENG-123", "--dry-run"],
+    exit: 0,
+    server: "world",
+  },
+  {
     name: "api-graphql",
     args: ["api", "graphql", "--query", "query { viewer { id } }"],
     exit: 0,
@@ -117,6 +130,7 @@ export const commands: Command[] = [
     server: "plain",
   },
   { name: "team-list", args: ["team", "list"], exit: 0, server: "world" },
+  { name: "project-list", args: ["project", "list", "--json"], exit: 0, server: "world" },
   { name: "unknown", args: ["isue", "list"], exit: 1, server: "world" },
 ];
 

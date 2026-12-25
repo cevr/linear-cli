@@ -1,8 +1,10 @@
 // Measures one or more builds of the program against the offline fake only, their runs interleaved
 // (A B C, A B C, ...), so the machine's load falls on each alike.
-//   bun bench/run.ts [NAME=PARITY_ENTRY ...] [--runs=20] [--only=COMMAND,...] [--json=FILE]
+//   bun bench/run.ts [NAME=PARITY_ENTRY ...] [--runs=20] [--only=COMMAND,...] [--json=FILE] [--budget=go|native]
 // NAME=PATH is an offline entry (ergo/cmd/linear-parity) of either route; bin/linear-ergo-parity
 // when none is named. Compare instructions: wall time is only as quiet as the machine.
+// --budget holds every build not named main to that route's rows of bench/budgets.json: exit 1
+// above one. Name main too: a build measured alone can differ by a few page faults.
 // "error" is how far a median may be off, as a share of it: the larger of the distance between
 // the medians of the odd and the even runs, and 1.57 IQR / sqrt(runs).
 import { spawnSync } from "node:child_process";
@@ -131,6 +133,22 @@ for (const command of commands) {
 rmSync(scratch, { recursive: true });
 const file = option("json", "");
 if (file) writeFileSync(file, JSON.stringify(out, null, 1) + "\n");
+const route = option("budget", "");
+if (route) {
+  type Budget = Record<string, { measured: number; error: number }>;
+  const held: Record<string, Budget> = (
+    await Bun.file(join(import.meta.dir, "budgets.json")).json()
+  )[route];
+  for (const [command, budget] of Object.entries(held))
+    for (const [name, row] of Object.entries(out[command] ?? {}))
+      for (const [metric, { measured, error: off }] of Object.entries(budget)) {
+        if (name === "main" || Number(row[metric]) <= measured * (1 + off)) continue;
+        console.log(
+          `OVER BUDGET ${name} ${command}: ${metric} ${row[metric]}, budget ${measured} ±${off * 100}%`,
+        );
+        process.exitCode = 1;
+      }
+}
 for (const [command, rows] of Object.entries(out)) {
   console.log(command);
   console.table(
