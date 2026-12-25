@@ -40,13 +40,7 @@ func main() fails os.Exit needs Ambient {
 	case os.NoWorkdir:
 		"."
 	}
-	let envKey = match process.Getenv(credential.Variable) {
-	case Some[string] as k:
-		Some[string]{Value: k.Value}
-	case None:
-		dotenv.Environ(disk, cwd, process.Environ()).Get(credential.Variable)
-	}
-	let credentials = tokenfile.New(disk, disk, home, envKey)
+	let credentials = tokenfile.New(disk, disk, home, dotenv.Environ(disk, cwd, process.Environ()).Get(credential.Variable))
 	// 2,147,483,647 is the longest string the original could hold.
 	let net = http.NewClient("https://api.linear.app", http.Limits{MaxBodyBytes: 2147483647, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, []http.Credential{}) catch {
 	case http.InvalidClient:
