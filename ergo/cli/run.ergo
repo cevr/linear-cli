@@ -39,6 +39,43 @@ func wireViewer(v linear.Viewer) WireViewer {
 	WireViewer{Id: v.Id, Name: v.Name, Email: v.Email, Admin: v.Admin, Status: status}
 }
 
+func knownGroup(word string) bool {
+	word == "auth" || word == "team" || word == "project" || word == "issue" || word == "file" || word == "api"
+}
+
+func wantsHelpOrVersion(args []string) bool {
+	for arg in args {
+		if arg == "--" { return false }
+		if arg == "--version" || arg == "-v" || arg == "--help" || arg == "-h" { return true }
+	}
+	false
+}
+
+// TryStatic answers invocations that never need API, credential, config, or
+// browser providers (--version, --help, empty args, group hints, and unknown
+// top-level commands). Returns true when handled.
+func TryStatic(args []string) bool fails os.Exit needs io.Stdout {
+	if len(args) == 1 && (args[0] == "--version" || args[0] == "-v") {
+		io.Stdout.Println(version)
+		return true
+	}
+	if len(args) > 0 && knownGroup(args[0]) && !wantsHelpOrVersion(args) {
+		if !(len(args) == 1 && args[0] != "auth") { return false }
+	}
+	let parsed = commandline.Parse(root(), version, decodedArgs(args)) catch {
+	case commandline.Refused as e:
+		io.Stdout.Println(e.Help)
+		return os.Exit{Code: 1, Message: e.Text}
+	}
+	match parsed {
+	case commandline.Say as s:
+		io.Stdout.Println(s.Text)
+		true
+	case commandline.Run:
+		false
+	}
+}
+
 func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawQueries | linear.RawChanges | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
 	run(decodedArgs(args)) catch {
 	case os.Exit as e:

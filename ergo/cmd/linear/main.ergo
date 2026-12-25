@@ -25,8 +25,11 @@ let fileWithin = 360s
 // upload network follows one, without the credential.
 func main() fails os.Exit needs Ambient {
 	let process = os.NewHost()
-	let disk = fs.NewHost()
 	let out = io.NewHost()
+	let args = process.Args()
+	let handled = with context { io.Stdout: out } { try cli.TryStatic(args) }
+	if handled { return }
+	let disk = fs.NewHost()
 	let home = match process.Getenv("HOME") {
 	case Some[string] as h:
 		h.Value
@@ -37,7 +40,13 @@ func main() fails os.Exit needs Ambient {
 	case os.NoWorkdir:
 		"."
 	}
-	let credentials = tokenfile.New(disk, disk, home, dotenv.Environ(disk, cwd, process.Environ()).Get(credential.Variable))
+	let envKey = match process.Getenv(credential.Variable) {
+	case Some[string] as k:
+		Some[string]{Value: k.Value}
+	case None:
+		dotenv.Environ(disk, cwd, process.Environ()).Get(credential.Variable)
+	}
+	let credentials = tokenfile.New(disk, disk, home, envKey)
 	// 2,147,483,647 is the longest string the original could hold.
 	let net = http.NewClient("https://api.linear.app", http.Limits{MaxBodyBytes: 2147483647, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, []http.Credential{}) catch {
 	case http.InvalidClient:
@@ -47,22 +56,31 @@ func main() fails os.Exit needs Ambient {
 	}
 	let clock = time.NewLiveScheduler()
 	let tracker = graphqlhttp.New(exchange.New(net, credentials, clock, answerWithin))
-	// An upload redirects to a storage host named only in the response, so the
-	// upload network admits any origin and follows one redirect, as the original
-	// does. The token is a credential of the upload origin: no other host gets it.
-	let remote = http.NewNet(http.AnyOrigin, http.Limits{MaxBodyBytes: 67108864, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, http.Follow{MaxHops: 1}) catch {
-	case http.InvalidClient:
-		return os.Exit{Code: 1, Message: "Linear API Error: invalid upload network"}
-	case http.InvalidLimits:
-		return os.Exit{Code: 1, Message: "invalid HTTP limits"}
+	let needsUploads = len(args) > 0 && (args[0] == "file" || (args[0] == "issue" && len(args) > 1 && args[1] == "files"))
+	let uploads linear.Uploads = if needsUploads {
+		// An upload redirects to a storage host named only in the response, so the
+		// upload network admits any origin and follows one redirect, as the original
+		// does. The token is a credential of the upload origin: no other host gets it.
+		let remote = http.NewNet(http.AnyOrigin, http.Limits{MaxBodyBytes: 67108864, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, http.Follow{MaxHops: 1}) catch {
+		case http.InvalidClient:
+			return os.Exit{Code: 1, Message: "Linear API Error: invalid upload network"}
+		case http.InvalidLimits:
+			return os.Exit{Code: 1, Message: "invalid HTTP limits"}
+		}
+		uploadhttp.New(remote, linear.UploadOrigin(), "", credentials, clock, fileWithin)
+	} else {
+		uploadhttp.Unused
 	}
-	let uploads = uploadhttp.New(remote, linear.UploadOrigin(), "", credentials, clock, fileWithin)
 	// auth runs `open` on the key page, as the original does. A program is looked up on
 	// the PATH it is given, so it gets this one's environment, without the key. It is the
 	// only program the CLI starts.
-	let opener = exec.NewHost().InheritEnv(credential.Without(process.Environ()))
+	let opener exec.Runner = if len(args) > 0 && args[0] == "auth" {
+		exec.NewHost().InheritEnv(credential.Without(process.Environ()))
+	} else {
+		exec.Script{Results: Map[string, exec.Result]{}}
+	}
 	let settings = tomlconfig.New(disk, cwd, home)
 	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawQueries: tracker, linear.RawChanges: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, cli.Workspace: cli.NewWorkspace(disk, cwd), fs.Files: disk, fs.Writes: disk } {
-		try cli.Run(process.Args())
+		try cli.Run(args)
 	}
 }
