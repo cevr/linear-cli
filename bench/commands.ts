@@ -55,13 +55,40 @@ export function megabyte(): Answer {
   };
 }
 
-export type Command = { name: string; args: string[]; exit: number; server: "world" | "megabyte" };
+/** Another answer of 1 MB, with no escape in it: rows of short texts only. */
+export function plainMegabyte(): Answer {
+  const row = (n: number) =>
+    `{"id":"${uuid(n)}","identifier":"ENG-${n}","title":"Payload record number ${n} for a scan",` +
+    `"priority":${n % 5},"state":"In Progress"}`;
+  const rows: string[] = [];
+  for (let size = 0; size < 1 << 20; size += rows.at(-1)!.length + 1) rows.push(row(rows.length));
+  return {
+    status: 200,
+    type: "application/json",
+    body: `{"data":{"nodes":[${rows.join(",")}]}}`,
+  };
+}
+
+type Server = "world" | "megabyte" | "plain";
+export type Command = { name: string; args: string[]; exit: number; server: Server };
 export const commands: Command[] = [
   { name: "version", args: ["--version"], exit: 0, server: "world" },
   { name: "help", args: ["--help"], exit: 0, server: "world" },
   {
     name: "issue-list",
     args: ["issue", "list", "--limit", "50", "--json"],
+    exit: 0,
+    server: "world",
+  },
+  {
+    name: "issue-list-text",
+    args: ["issue", "list", "--limit", "50"],
+    exit: 0,
+    server: "world",
+  },
+  {
+    name: "issue-view-text",
+    args: ["issue", "view", "ENG-123", "--comments", "--children", "--relations"],
     exit: 0,
     server: "world",
   },
@@ -83,12 +110,18 @@ export const commands: Command[] = [
     exit: 0,
     server: "megabyte",
   },
+  {
+    name: "api-graphql-plain",
+    args: ["api", "graphql", "--query", "query { viewer { id } }"],
+    exit: 0,
+    server: "plain",
+  },
   { name: "team-list", args: ["team", "list"], exit: 0, server: "world" },
   { name: "unknown", args: ["isue", "list"], exit: 1, server: "world" },
 ];
 
 /** The offline fake Linear for one command, new, so an earlier command left nothing in it. */
-export const serve = (kind: Command["server"]) =>
+export const serve = (kind: Server) =>
   kind === "world"
     ? fakeLinear(benchWorld())
-    : fakeLinear(world(1), "none", 0, undefined, megabyte());
+    : fakeLinear(world(1), "none", 0, undefined, kind === "plain" ? plainMegabyte() : megabyte());

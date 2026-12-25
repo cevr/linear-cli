@@ -1,14 +1,17 @@
 // Counts heap allocations and bytes of each measured command on the Go route: the module that
 // ergo writes with --go-text, with one hook at its exit that prints the runtime's own counts.
-//   bun bench/allocs.ts [--json] [--profile=DIR]
+//   bun bench/allocs.ts [--root=CHECKOUT] [--json] [--profile=DIR]
 // --profile also keeps DIR/NAME.mem (every allocation, for `go tool pprof`) and DIR/program.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { ergo, root } from "../scripts/compile";
+import { ergo } from "../scripts/compile";
 import { commands, serve } from "./commands";
 
+const root = resolve(
+  process.argv.find((a) => a.startsWith("--root="))?.slice(7) ?? join(import.meta.dir, ".."),
+);
 const profile = process.argv.find((a) => a.startsWith("--profile="))?.slice(10);
 const scratch = mkdtempSync(join(tmpdir(), "linear-allocs-"));
 const source = join(scratch, "source");
