@@ -64,8 +64,9 @@ func eight(s string, i int) uint64 {
 	uint64(s[i]) | uint64(s[i+1])<<uint64(8) | uint64(s[i+2])<<uint64(16) | uint64(s[i+3])<<uint64(24) | uint64(s[i+4])<<uint64(32) | uint64(s[i+5])<<uint64(40) | uint64(s[i+6])<<uint64(48) | uint64(s[i+7])<<uint64(56)
 }
 
-// classes has a 1 for each byte that a string cannot hold as it is.
-let classes = strings.Repeat("\x01", 32) + "\x00\x00\x01" + strings.Repeat("\x00", 57) + "\x01" + strings.Repeat("\x00", 34) + strings.Repeat("\x01", 129)
+// classes has a 1 for each byte that a string cannot hold as it is. It is one literal:
+// a table put together from pieces is put together at every start.
+let classes = "\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01"
 
 // PlainEnd is the index at or after start of the first byte that a string cannot hold as
 // it is: a quote, a backslash, a control character, or one past ASCII. It reads eight
@@ -184,6 +185,13 @@ func pastASCII(s string, i int, last bool) odd fails Malformed {
 	odd{Size: end - i, Text: try recoded(s[i:end])}
 }
 
+// spells reports that s is word from from to end.
+func spells(s string, from int, end int, word string) bool {
+	if end-from != len(word) { return false }
+	for i in 0..len(word) { if s[from+i] != word[i] { return false } }
+	true
+}
+
 // checkWord checks a number, true, false or null.
 func checkWord(s string, from int, end int) fails Malformed {
 	let c = s[from]
@@ -192,9 +200,9 @@ func checkWord(s string, from int, end int) fails Malformed {
 		for i < end && s[i] >= '0' && s[i] <= '9' { i = i + 1 }
 		if i == end { return }
 	}
-	let text = s[from:end]
-	if text == "0" || text == "null" || text == "true" || text == "false" { return }
-	let _ = json.ParseNum(text) catch {
+	// These are most of the words of an answer, and a slice of the text is an allocation.
+	if (c == '0' && end == from+1) || spells(s, from, end, "null") || spells(s, from, end, "true") || spells(s, from, end, "false") { return }
+	let _ = json.ParseNum(s[from:end]) catch {
 	case _:
 		return Malformed{Reason: "invalid value"}
 	}
@@ -205,8 +213,6 @@ func checkWord(s string, from int, end int) fails Malformed {
 // the run's end, and extra what is written instead of the bytes up to i. All of the
 // state is in local names until the part ends, because this loop is the whole cost of a large answer.
 func readPart(s mut Scan, part string, last bool) fails Malformed {
-	let unexpected = Malformed{Reason: "an unexpected character"}
-	let cutShort = Malformed{Reason: "unexpected end of the text"}
 	let n = len(part)
 	let mut at = s.at
 	let mut lists = s.lists
@@ -251,7 +257,7 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 				}
 				let read = try escape(part, i)
 				if read.Size == 0 {
-					if last { return cutShort }
+					if last { return Malformed{Reason: "unexpected end of the text"} }
 					held = i
 					break
 				}
@@ -291,7 +297,7 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 						i = i + 1
 						ended = true
 					} else if at == first && !lists[depth-1] {
-						if c != '"' { return unexpected }
+						if c != '"' { return Malformed{Reason: "an unexpected character"} }
 						isKey = true
 						at = inString
 						i = i + 1
@@ -310,7 +316,7 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 						i = i + 1
 						if depth == 1 && object { from = i }
 					} else if c == ',' || c == ':' || c == ']' || c == '}' {
-						return unexpected
+						return Malformed{Reason: "an unexpected character"}
 					} else {
 						let mut end = i + 1
 						for end < n && part[end] != ',' && part[end] != ']' && part[end] != '}' && !space(part[end]) { end = end + 1 }
@@ -323,13 +329,13 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 						ended = true
 					}
 				case key:
-					if c != '"' { return unexpected }
+					if c != '"' { return Malformed{Reason: "an unexpected character"} }
 					isKey = true
 					at = inString
 					i = i + 1
 					if depth == 1 { from = i }
 				case colon:
-					if c != ':' { return unexpected }
+					if c != ':' { return Malformed{Reason: "an unexpected character"} }
 					at = value
 					i = i + 1
 					if depth == 1 { from = i }
@@ -341,7 +347,7 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 						i = i + 1
 						ended = true
 					} else {
-						if c != ',' { return unexpected }
+						if c != ',' { return Malformed{Reason: "an unexpected character"} }
 						i = i + 1
 						at = if lists[depth-1] { value } else { key }
 						if depth == 1 && object { from = i }
