@@ -12,8 +12,8 @@ func root() commandline.Command {
 }
 
 // rootFor builds only the branch of the command tree that args can reach:
-// a single group when args[0] names one, or shallow group summaries for
-// top-level help and unknown commands (which only display top-level names).
+// a single group (and single issue subcommand when named) or shallow group
+// summaries for top-level help and unknown commands.
 func rootFor(args []string) commandline.Command {
 	let about = "Manage Linear issues, teams, projects, and authentication"
 	if len(args) > 0 {
@@ -21,7 +21,7 @@ func rootFor(args []string) commandline.Command {
 		if first == "auth" { return commandline.Group("linear", about, "", []commandline.Command{authCommands()}) }
 		if first == "team" { return commandline.Group("linear", about, "", []commandline.Command{teamCommands()}) }
 		if first == "project" { return commandline.Group("linear", about, "", []commandline.Command{projectCommands()}) }
-		if first == "issue" { return commandline.Group("linear", about, "", []commandline.Command{issueCommands()}) }
+		if first == "issue" { return commandline.Group("linear", about, "", []commandline.Command{issueFor(args)}) }
 		if first == "file" { return commandline.Group("linear", about, "", []commandline.Command{fileCommands()}) }
 		if first == "api" { return commandline.Group("linear", about, "", []commandline.Command{apiCommands()}) }
 	}
@@ -63,35 +63,70 @@ func projectCommands() commandline.Command {
 	})
 }
 
-func issueCommands() commandline.Command {
-	commandline.Group("issue", "Read and mutate Linear issues", "Use 'linear issue list' to list issues. See --help for more.", []commandline.Command{
+func issueListOnly() []commandline.Command {
+	[]commandline.Command{
 		commandline.Command{Name: "list", Effect: commandline.Reads, About: "List issues assigned to the authenticated user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{stateFlag, limitFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
 			commandline.Example{About: "List assigned issues as JSON", Line: "linear issue list --json"},
 			commandline.Example{About: "List up to ten started issues", Line: "linear issue list --state started --limit 10 --json"},
 		}},
-		commandline.Command{Name: "view", Effect: commandline.Reads, About: "Read one or more issues", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier (repeat for bulk reads)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{asJson, interactiveFlag, commentsFlag, childrenFlag, relationsFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
-			commandline.Example{About: "Read one issue as JSON", Line: "linear issue view ENG-123 --json"},
-			commandline.Example{About: "Read several issues with comments", Line: "linear issue view ENG-123 ENG-124 --comments --json"},
-			commandline.Example{About: "Choose an issue interactively", Line: "linear issue view --interactive"},
-		}},
-		commandline.Command{Name: "start", Effect: commandline.Changes, About: "Move an issue to its team's started state", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.AtMostOne}}, Flags: []commandline.Flag{dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
-			commandline.Example{About: "Validate and preview the state change", Line: "linear issue start ENG-123 --dry-run"},
-			commandline.Example{About: "Start an issue and return the result as JSON", Line: "linear issue start ENG-123 --json"},
-		}},
-		commandline.Command{Name: "create", Effect: commandline.Changes, About: "Create an issue interactively or from flags", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{titleFlag, descriptionFlag, teamFlag, parentFlag, projectFlag, priorityFlag, dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
-			commandline.Example{About: "Validate and preview a non-interactive creation", Line: "linear issue create --team ENG --title \"Title\" --dry-run"},
-			commandline.Example{About: "Create an issue and return it as JSON", Line: "linear issue create --team ENG --title \"Title\" --json"},
-			commandline.Example{About: "Create with prompts", Line: "linear issue create --interactive"},
-		}},
-		commandline.Command{Name: "comment", Effect: commandline.Changes, About: "Add a Markdown comment to an issue", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{bodyFlag, dryRunFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
-			commandline.Example{About: "Preview a comment without sending it", Line: "linear issue comment ENG-123 --body \"Ready\" --dry-run"},
-			commandline.Example{About: "Create a comment and return its URL", Line: "linear issue comment ENG-123 --body \"Ready\" --json"},
-		}},
-		commandline.Command{Name: "files", Effect: commandline.Reads, About: "List files uploaded to an issue's description and comments", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{downloadFlag, outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
-			commandline.Example{About: "List uploads as JSON", Line: "linear issue files ENG-123 --json"},
-			commandline.Example{About: "Save every upload under its Markdown name", Line: "linear issue files ENG-123 --download --output-dir ./files --json"},
-		}},
-	})
+	}
+}
+
+func issueViewCmd() commandline.Command {
+	commandline.Command{Name: "view", Effect: commandline.Reads, About: "Read one or more issues", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier (repeat for bulk reads)", Count: commandline.AnyNumber}}, Flags: []commandline.Flag{asJson, interactiveFlag, commentsFlag, childrenFlag, relationsFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Example{About: "Read one issue as JSON", Line: "linear issue view ENG-123 --json"},
+		commandline.Example{About: "Read several issues with comments", Line: "linear issue view ENG-123 ENG-124 --comments --json"},
+		commandline.Example{About: "Choose an issue interactively", Line: "linear issue view --interactive"},
+	}}
+}
+
+func issueStartCmd() commandline.Command {
+	commandline.Command{Name: "start", Effect: commandline.Changes, About: "Move an issue to its team's started state", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.AtMostOne}}, Flags: []commandline.Flag{dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Example{About: "Validate and preview the state change", Line: "linear issue start ENG-123 --dry-run"},
+		commandline.Example{About: "Start an issue and return the result as JSON", Line: "linear issue start ENG-123 --json"},
+	}}
+}
+
+func issueCreateCmd() commandline.Command {
+	commandline.Command{Name: "create", Effect: commandline.Changes, About: "Create an issue interactively or from flags", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{titleFlag, descriptionFlag, teamFlag, parentFlag, projectFlag, priorityFlag, dryRunFlag, asJson, interactiveFlag}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Example{About: "Validate and preview a non-interactive creation", Line: "linear issue create --team ENG --title \"Title\" --dry-run"},
+		commandline.Example{About: "Create an issue and return it as JSON", Line: "linear issue create --team ENG --title \"Title\" --json"},
+		commandline.Example{About: "Create with prompts", Line: "linear issue create --interactive"},
+	}}
+}
+
+func issueCommentCmd() commandline.Command {
+	commandline.Command{Name: "comment", Effect: commandline.Changes, About: "Add a Markdown comment to an issue", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{bodyFlag, dryRunFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Example{About: "Preview a comment without sending it", Line: "linear issue comment ENG-123 --body \"Ready\" --dry-run"},
+		commandline.Example{About: "Create a comment and return its URL", Line: "linear issue comment ENG-123 --body \"Ready\" --json"},
+	}}
+}
+
+func issueFilesCmd() commandline.Command {
+	commandline.Command{Name: "files", Effect: commandline.Reads, About: "List files uploaded to an issue's description and comments", Hint: "", Arguments: []commandline.Argument{commandline.Argument{Name: "id", About: "Issue ID, URL, or identifier", Count: commandline.One}}, Flags: []commandline.Flag{downloadFlag, outputDirFlag, overwriteFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+		commandline.Example{About: "List uploads as JSON", Line: "linear issue files ENG-123 --json"},
+		commandline.Example{About: "Save every upload under its Markdown name", Line: "linear issue files ENG-123 --download --output-dir ./files --json"},
+	}}
+}
+
+func issueFor(args []string) commandline.Command {
+	let about = "Read and mutate Linear issues"
+	let hint = "Use 'linear issue list' to list issues. See --help for more."
+	if len(args) > 1 {
+		let sub = args[1]
+		if sub == "list" { return commandline.Group("issue", about, hint, issueListOnly()) }
+		if sub == "view" { return commandline.Group("issue", about, hint, []commandline.Command{issueViewCmd()}) }
+		if sub == "start" { return commandline.Group("issue", about, hint, []commandline.Command{issueStartCmd()}) }
+		if sub == "create" { return commandline.Group("issue", about, hint, []commandline.Command{issueCreateCmd()}) }
+		if sub == "comment" { return commandline.Group("issue", about, hint, []commandline.Command{issueCommentCmd()}) }
+		if sub == "files" { return commandline.Group("issue", about, hint, []commandline.Command{issueFilesCmd()}) }
+	}
+	issueCommands()
+}
+
+func issueCommands() commandline.Command {
+	let cmds = issueListOnly().Append(issueViewCmd()).Append(issueStartCmd()).Append(issueCreateCmd()).Append(issueCommentCmd()).Append(issueFilesCmd())
+	commandline.Group("issue", "Read and mutate Linear issues", "Use 'linear issue list' to list issues. See --help for more.", cmds)
 }
 
 func fileCommands() commandline.Command {
