@@ -174,14 +174,7 @@ func teams(asJson bool) fails linear.ApiError | linear.AuthError | credential.No
 	out.WriteString("\nTeams:\n\n")
 	for t in teams {
 		out.WriteString("  ")
-		let mut ascii = true
-		for i in 0..len(t.Key) { if t.Key[i] >= 128 { ascii = false } }
-		if ascii {
-			out.WriteString(t.Key)
-			if len(t.Key) < 8 { out.WriteString(padSpaces[:8-len(t.Key)]) }
-		} else {
-			out.WriteString(strings.PadRight(t.Key, 8, ' '))
-		}
+		out.WriteString(strings.PadRight(t.Key, 8, ' '))
 		out.WriteByte(' ')
 		out.WriteString(t.Name)
 		match t.Description {

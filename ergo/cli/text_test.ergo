@@ -1,0 +1,47 @@
+import strings
+
+let marks = []string{"a", "b", " ", "é", "─", "…", "漢", "😀", "🇨🇦", "\u0301"}
+
+func spelledBy(picks []uint8) string {
+	let mut s = ""
+	for p in picks { s = s + marks[int(p)%len(marks)] }
+	s
+}
+
+// utf16 is a string's length as the original counts it.
+func utf16(s string) int {
+	let mut n = 0
+	for c in s { n = n + if c > 65535 { 2 } else { 1 } }
+	n
+}
+
+// cutSlowly is the original's cut, a character at a time.
+func cutSlowly(s string, width int) string {
+	if utf16(s) <= width { return s }
+	let mut text = ""
+	let mut used = 0
+	for c in strings.Split(s, "") {
+		let n = if len(c) > 3 { 2 } else { 1 }
+		if used+n > width-1 {
+			if used < width-1 { text = text + "�" }
+			break
+		}
+		text = text + c
+		used = used + n
+	}
+	text + "…"
+}
+
+law TextIsCutAsBefore(picks []uint8, width uint8) {
+	let s = spelledBy(picks)
+	let w = int(width)%12 + 2
+	truncate(s, w) == cutSlowly(s, w)
+}
+
+law TextIsPaddedAsBefore(picks []uint8, width uint8) {
+	let s = spelledBy(picks)
+	let w = int(width)%len(blanks) + 1
+	let mut out = strings.NewBuilder()
+	writePadded(&out, s, w)
+	out.String() == s+strings.Repeat(" ", if utf16(s) < w { w - utf16(s) } else { 0 })
+}

@@ -176,8 +176,8 @@ func issueList(v commandline.Values) fails linear.InvalidInput | linear.ApiError
 	io.Stdout.Print(out.String())
 }
 
-let padSpaces = "                "
-let rule60 = "────────────────────────────────────────────────────────────"
+// blanks is as long as the widest column is wide.
+let blanks = "            "
 
 func units(s string) int {
 	let n = len(s)
@@ -192,14 +192,7 @@ func units(s string) int {
 func writePadded(out mut strings.Builder, s string, width int) {
 	out.WriteString(s)
 	let u = units(s)
-	if u < width {
-		let gap = width - u
-		if gap <= len(padSpaces) {
-			out.WriteString(padSpaces[:gap])
-		} else {
-			out.WriteString(strings.Repeat(" ", gap))
-		}
-	}
+	if u < width { out.WriteString(blanks[:width-u]) }
 }
 
 func truncate(s string, width int) string {
@@ -246,118 +239,73 @@ func writeTruncated(out mut strings.Builder, s string, width int) {
 }
 
 func renderDetails(d linear.Details) needs io.Stdout {
-	let mut out = strings.NewBuilder()
-	let descLen = match d.Description {
-	case None:
-		0
-	case Some[string] as s:
-		len(s.Value) + 16
-	}
-	out.Grow(512 + descLen)
-	out.WriteByte('\n')
-	out.WriteString(d.Identifier)
-	out.WriteString(": ")
-	out.WriteString(d.Title)
-	out.WriteByte('\n')
-	out.WriteString(rule60)
-	out.WriteString("\nState:    ")
-	out.WriteString(match d.State {
+	io.Stdout.Println("")
+	io.Stdout.Println(d.Identifier + ": " + d.Title)
+	io.Stdout.Println(strings.Repeat("─", 60))
+	io.Stdout.Println("State:    " + match d.State {
 	case None:
 		"Unknown"
 	case Some[linear.WorkflowState] as s:
 		s.Value.Name
 	})
-	out.WriteString("\nTeam:     ")
-	out.WriteString(match d.Team {
+	io.Stdout.Println("Team:     " + match d.Team {
 	case None:
 		"Unknown"
 	case Some[linear.IssueTeam] as s:
 		s.Value.Name
 	})
-	out.WriteString("\nPriority: ")
-	out.WriteString(d.Priority.Label)
-	out.WriteString("\nAssignee: ")
-	out.WriteString(match d.Assignee {
+	io.Stdout.Println("Priority: " + d.Priority.Label)
+	io.Stdout.Println("Assignee: " + match d.Assignee {
 	case None:
 		"Unassigned"
 	case Some[linear.Assignee] as s:
 		s.Value.Name
 	})
-	out.WriteString("\nProject:  ")
-	out.WriteString(match d.Project {
+	io.Stdout.Println("Project:  " + match d.Project {
 	case None:
 		"None"
 	case Some[linear.IssueProject] as s:
 		s.Value.Name
 	})
-	out.WriteString("\nParent:   ")
-	out.WriteString(match d.Parent {
+	io.Stdout.Println("Parent:   " + match d.Parent {
 	case None:
 		"None"
 	case Some[linear.Reference] as s:
 		s.Value.Identifier
 	})
-	out.WriteString("\nBranch:   ")
-	out.WriteString(d.BranchName)
-	out.WriteString("\nURL:      ")
-	out.WriteString(d.Url)
-	out.WriteByte('\n')
+	io.Stdout.Println("Branch:   " + d.BranchName)
+	io.Stdout.Println("URL:      " + d.Url)
 	match d.Description {
 	case None:
 	case Some[string] as s:
-		out.WriteString("\nDescription:\n")
-		out.WriteString(s.Value)
-		out.WriteByte('\n')
+		io.Stdout.Println("\nDescription:\n" + s.Value)
 	}
 	match d.Children {
 	case None:
 	case Some[[]linear.Reference] as rows:
-		out.WriteString("\nSub-issues (\(len(rows.Value))):\n")
-		for r in rows.Value {
-			out.WriteString("  ")
-			out.WriteString(r.Identifier)
-			out.WriteString("  ")
-			out.WriteString(r.Title)
-			out.WriteByte('\n')
-		}
+		io.Stdout.Println("\nSub-issues (\(len(rows.Value))):")
+		for r in rows.Value { io.Stdout.Println("  " + r.Identifier + "  " + r.Title) }
 	}
 	match d.Comments {
 	case None:
 	case Some[[]linear.Comment] as rows:
-		out.WriteString("\nComments (\(len(rows.Value))):\n")
+		io.Stdout.Println("\nComments (\(len(rows.Value))):")
 		for r in rows.Value {
-			out.WriteString("  ")
-			out.WriteString(match r.Author {
+			io.Stdout.Println("  " + match r.Author {
 			case None:
 				"Unknown"
 			case Some[linear.Author] as a:
 				a.Value.Name
-			})
-			out.WriteString(" · ")
-			out.WriteString(r.CreatedAt)
-			out.WriteString("\n  ")
-			out.WriteString(r.Body)
-			out.WriteByte('\n')
+			} + " · " + r.CreatedAt + "\n  " + r.Body)
 		}
 	}
 	match d.Relations {
 	case None:
 	case Some[[]linear.Relation] as rows:
-		out.WriteString("\nRelations (\(len(rows.Value))):\n")
-		for r in rows.Value {
-			out.WriteString("  ")
-			out.WriteString(r.Direction)
-			out.WriteByte(' ')
-			out.WriteString(r.Type)
-			out.WriteByte(' ')
-			out.WriteString(r.Issue.Identifier)
-			out.WriteString("  ")
-			out.WriteString(r.Issue.Title)
-			out.WriteByte('\n')
-		}
+		io.Stdout.Println("\nRelations (\(len(rows.Value))):")
+		for r in rows.Value { io.Stdout.Println("  " + r.Direction + " " + r.Type + " " + r.Issue.Identifier + "  " + r.Issue.Title) }
 	}
-	out.WriteByte('\n')
-	io.Stdout.Print(out.String())
+	io.Stdout.Println("")
 }
 
 func links(markdown string, source string) []IssueFile {
