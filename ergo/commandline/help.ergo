@@ -3,71 +3,110 @@ import strings
 
 type Row { Left string, Right string }
 
-// table aligns the right column; cap is the widest the left one is made for.
-func table(rows []Row, cap int) string {
+let helpSpaces = "                                "
+
+func writeSpaces(out mut strings.Builder, n int) {
+	let mut left = n
+	for left > len(helpSpaces) {
+		out.WriteString(helpSpaces)
+		left = left - len(helpSpaces)
+	}
+	if left > 0 { out.WriteString(helpSpaces[:left]) }
+}
+
+// writeTable aligns the right column; cap is the widest the left one is made for.
+func writeTable(out mut strings.Builder, rows []Row, cap int) {
 	let mut widest = 0
 	for r in rows { widest = math.Max(widest, len(r.Left)) }
 	let column = math.Min(widest+4, cap)
-	let mut lines = []string{}
-	for r in rows { lines = lines.Append("  " + padded(r.Left, math.Max(column, len(r.Left)+1)) + r.Right) }
-	strings.Join(lines, "\n")
+	for i, r in rows {
+		if i > 0 { out.WriteByte('\n') }
+		out.WriteString("  ")
+		out.WriteString(r.Left)
+		let pad = math.Max(column, len(r.Left)+1) - len(r.Left)
+		writeSpaces(out, pad)
+		out.WriteString(r.Right)
+	}
 }
 
 let noCap = 1000
 
-func flagTable(flags []Flag) string {
+func writeFlagTable(out mut strings.Builder, flags []Flag) {
 	let mut rows = []Row{}
 	for f in flags {
-		let alias = if f.Alias == "" { "" } else { ", -" + f.Alias }
-		let kind = if f.Kind == Switch { "" } else { " " + typed(f.Kind) }
-		rows = rows.Append(Row{Left: "--" + f.Name + alias + kind, Right: f.About})
+		let mut left = "--" + f.Name
+		if f.Alias != "" { left = left + ", -" + f.Alias }
+		if f.Kind != Switch { left = left + " " + typed(f.Kind) }
+		rows = rows.Append(Row{Left: left, Right: f.About})
 	}
-	table(rows, noCap)
+	writeTable(out, rows, noCap)
 }
 
-func usage(path string, c Command) string {
-	let mut line = path
-	if len(c.Commands) > 0 { line = line + " <subcommand>" }
-	line = line + " [flags]"
+func writeUsage(out mut strings.Builder, path string, c Command) {
+	out.WriteString(path)
+	if len(c.Commands) > 0 { out.WriteString(" <subcommand>") }
+	out.WriteString(" [flags]")
 	for a in c.Arguments {
-		line = line + match a.Count {
+		match a.Count {
 		case One:
-			" <" + a.Name + ">"
+			out.WriteString(" <")
+			out.WriteString(a.Name)
+			out.WriteByte('>')
 		case AtMostOne:
-			" [<" + a.Name + ">]"
+			out.WriteString(" [<")
+			out.WriteString(a.Name)
+			out.WriteString(">]")
 		case AnyNumber:
-			" [<" + a.Name + "...>]"
+			out.WriteString(" [<")
+			out.WriteString(a.Name)
+			out.WriteString("...>]")
 		}
 	}
-	line
 }
 
 // Help is the help of the command c at path, in the original's layout.
 func Help(path string, c Command) string {
-	let mut out = []string{"DESCRIPTION", "  " + c.About, "", "USAGE", "  " + usage(path, c), ""}
+	let mut out = strings.NewBuilder()
+	out.Grow(512)
+	out.WriteString("DESCRIPTION\n  ")
+	out.WriteString(c.About)
+	out.WriteString("\n\nUSAGE\n  ")
+	writeUsage(&out, path, c)
+	out.WriteString("\n\n")
 	if len(c.Arguments) > 0 {
 		let mut rows = []Row{}
 		for a in c.Arguments {
 			let name = if a.Count == AnyNumber { a.Name + "..." } else { a.Name }
 			rows = rows.Append(Row{Left: name + " string", Right: a.About + (if a.Count == One { "" } else { " (optional)" })})
 		}
-		out = out.Append("ARGUMENTS").Append(table(rows, 25)).Append("")
+		out.WriteString("ARGUMENTS\n")
+		writeTable(&out, rows, 25)
+		out.WriteString("\n\n")
 	}
-	if len(c.Flags) > 0 { out = out.Append("FLAGS").Append(flagTable(c.Flags)).Append("") }
-	out = out.Append("GLOBAL FLAGS").Append(flagTable([]Flag{helpFlag, versionFlag}))
+	if len(c.Flags) > 0 {
+		out.WriteString("FLAGS\n")
+		writeFlagTable(&out, c.Flags)
+		out.WriteString("\n\n")
+	}
+	out.WriteString("GLOBAL FLAGS\n")
+	writeFlagTable(&out, globalFlags)
 	if len(c.Commands) > 0 {
 		let mut rows = []Row{}
 		for sub in c.Commands { rows = rows.Append(Row{Left: sub.Name, Right: sub.About}) }
-		out = out.Append("").Append("SUBCOMMANDS").Append(table(rows, 20))
+		out.WriteString("\n\nSUBCOMMANDS\n")
+		writeTable(&out, rows, 20)
 	} else if len(c.Examples) > 0 {
-		out = out.Append("")
+		out.WriteByte('\n')
 	}
 	if len(c.Examples) > 0 {
-		out = out.Append("EXAMPLES")
+		out.WriteString("\nEXAMPLES\n")
 		for i, e in c.Examples {
-			if i > 0 { out = out.Append("") }
-			out = out.Append("  # " + e.About).Append("  " + e.Line)
+			if i > 0 { out.WriteString("\n\n") }
+			out.WriteString("  # ")
+			out.WriteString(e.About)
+			out.WriteString("\n  ")
+			out.WriteString(e.Line)
 		}
 	}
-	strings.Join(out, "\n")
+	out.String()
 }
