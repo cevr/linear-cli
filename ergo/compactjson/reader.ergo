@@ -6,7 +6,6 @@
 import bits
 import codec
 import json
-import slices
 import strings
 import sync
 
@@ -55,11 +54,10 @@ func plainEnd(s string, start int) int {
 // Parse finds the values of source, which is JSON without white space, or empty.
 func Parse(source string) Value {
 	let n = len(source)
-	let room = n/16 + 8
-	let mut starts = slices.WithCapacity[int](room)
-	let mut ends = slices.WithCapacity[int](room)
-	let mut nexts = slices.WithCapacity[int](room)
-	let mut escaped = slices.WithCapacity[bool](room)
+	let mut starts = []int{}
+	let mut ends = []int{}
+	let mut nexts = []int{}
+	let mut escaped = []bool{}
 	let mut open = []int{}
 	let mut depth = 0
 	let mut i = 0
