@@ -1,5 +1,6 @@
 import json
 import linearport/answer
+import linearport/compactjson
 import linearport/credential
 import linearport/exchange
 import linearport/graphql
@@ -19,7 +20,7 @@ func asked(c Client, selection string) answer.Data fails linear.ApiError | linea
 }
 
 func readAs[T wire](data answer.Data, what string) T fails linear.ApiError needs wired[T] {
-	json.Decode(json.Codec[T]{MaxBytes: 0, MaxDepth: 0}, answer.Text(data)) catch {
+	compactjson.Decode[T](compactjson.Parse(answer.Text(data))) catch {
 	case _:
 		return linear.ApiError{Message: "unexpected " + what + " response"}
 	}

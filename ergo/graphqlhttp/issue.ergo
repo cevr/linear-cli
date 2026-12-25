@@ -1,4 +1,6 @@
 import json
+import linearport/answer
+import linearport/compactjson
 import linearport/credential
 import linearport/linear
 
@@ -19,27 +21,49 @@ type IssueNode {
 	Assignee      json.Nullable[linear.Assignee],
 	Project       json.Nullable[linear.IssueProject],
 	Parent        json.Nullable[linear.Reference],
-	// The first page of each connection the command asked for.
-	Labels           json.Optional[Connection[linear.Label]],
-	Children         json.Optional[Connection[linear.Reference]],
-	Comments         json.Optional[Connection[CommentNode]],
-	Relations        json.Optional[Connection[RelationNode]],
-	InverseRelations json.Optional[Connection[RelationNode]],
 }
 type SummaryNode { Id string, Identifier string, Title string, Url string, BranchName string, Priority int, PriorityLabel string, State json.Nullable[linear.WorkflowState] }
-type IssueData { Issue IssueNode }
 type Connection[T] { Nodes []T, PageInfo PageInfo }
+
+// values is a connection whose nodes, a list, are not decoded: each caller reads its type.
+type values { Nodes compactjson.Value, PageInfo PageInfo }
 type Assigned { AssignedIssues Connection[SummaryNode] }
 type AssignedData { Viewer Assigned }
-type Items { Items Connection[json.Value] }
+type Items { Items values }
 type ItemsData { Issue Items }
 type CommentNode { Id string, Body string, CreatedAt string, Url string, User json.Nullable[linear.Author] }
 type RelationNode { Id string, Type string, Related json.Nullable[linear.Reference] }
 
-func decodeValue[T wire](value json.Value) T fails linear.ApiError needs wired[T] {
-	json.Decode(json.Codec[T]{MaxBytes: 0, MaxDepth: 0}, json.Encode(json.Codec[json.Value]{MaxBytes: 0, MaxDepth: 0}, value)) catch {
+let unexpected = "unexpected issue response"
+
+func decoded[T wire](v compactjson.Value) T fails linear.ApiError needs wired[T] {
+	compactjson.Decode[T](v) catch {
 	case _:
-		return linear.ApiError{Message: "unexpected issue response"}
+		return linear.ApiError{Message: unexpected}
+	}
+}
+
+// decodedAll is every element of the lists.
+func decodedAll[T wire](lists []compactjson.Value) []T fails linear.ApiError needs wired[T] {
+	let mut all = []T{}
+	for list in lists {
+		for at in compactjson.Elements(list).GetOr([]int{}) {
+			all = all.Append(compactjson.DecodeAt[T](list, at) catch {
+			case _:
+				return linear.ApiError{Message: unexpected}
+			})
+		}
+	}
+	all
+}
+
+// member is a member that an object must have.
+func member(v compactjson.Value, name string) compactjson.Value fails linear.ApiError {
+	match compactjson.Member(v, name) {
+	case None:
+		linear.ApiError{Message: unexpected}
+	case Some[compactjson.Value] as m:
+		m.Value
 	}
 }
 
@@ -74,22 +98,21 @@ func page(of connection, cursor string) string {
 	of.Field + "(first: 50" + cursor + ") { nodes { " + of.Fields + " } pageInfo { hasNextPage endCursor } }"
 }
 
-// All detail connections share one advancing-cursor traversal: items is every node of the
-// connection as one JSON array, which the caller decodes as its type; the nodes after its
-// first page when the issue's own answer brought that one. Aliasing gives every field the
-// same page shape.
-func items(c Client, id linear.Selector, of connection, first Option[PageInfo]) json.Value fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+// All detail connections share one advancing-cursor traversal: items is the nodes of every
+// page of the connection, from its first page when the issue's own answer brought that one. Aliasing
+// gives every field the same page shape.
+func items(c Client, id linear.Selector, of connection, first Option[compactjson.Value]) []compactjson.Value fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
 	let mut cursor = ""
-	let mut result = []json.Value{}
+	let mut result = []compactjson.Value{}
 	let mut data = match first {
 	case None:
 		try itemsPage(c, id, of, cursor)
-	case Some[PageInfo] as p:
-		ItemsData{Issue: Items{Items: Connection[json.Value]{Nodes: []json.Value{}, PageInfo: p.Value}}}
+	case Some[compactjson.Value] as p:
+		try itemsIn(p.Value)
 	}
 	for {
-		for n in data.Issue.Items.Nodes { result = result.Append(n) }
-		if !data.Issue.Items.PageInfo.HasNextPage { return json.Array{Items: result} }
+		result = result.Append(data.Issue.Items.Nodes)
+		if !data.Issue.Items.PageInfo.HasNextPage { return result }
 		let next = try after(data.Issue.Items.PageInfo)
 		if next == cursor { return linear.ApiError{Message: "pagination did not advance"} }
 		cursor = next
@@ -98,27 +121,14 @@ func items(c Client, id linear.Selector, of connection, first Option[PageInfo]) 
 }
 
 func itemsPage(c Client, id linear.Selector, of connection, cursor string) ItemsData fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
-	try readAs[ItemsData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { items: "+page(of, cursor)+" }"), "issue")
+	let answered = try c.asked("issue(id: " + quoted(linear.Text(id)) + ") { items: " + page(of, cursor) + " }")
+	try itemsIn(try member(try member(compactjson.Parse(answer.Text(answered)), "issue"), "items"))
 }
 
-func pageOf[T](first json.Optional[Connection[T]]) Option[PageInfo] {
-	match first {
-	case json.Absent:
-		None
-	case json.Present[Connection[T]] as p:
-		Some[PageInfo]{Value: p.Value.PageInfo}
-	}
-}
-
-func joined[T](first json.Optional[Connection[T]], rest []T) []T {
-	let mut all = match first {
-	case json.Absent:
-		return rest
-	case json.Present[Connection[T]] as p:
-		p.Value.Nodes
-	}
-	for n in rest { all = all.Append(n) }
-	all
+func itemsIn(v compactjson.Value) ItemsData fails linear.ApiError {
+	let nodes = try member(v, "nodes")
+	if compactjson.Elements(nodes) == None { return linear.ApiError{Message: unexpected} }
+	ItemsData{Issue: Items{Items: values{Nodes: nodes, PageInfo: try decoded[PageInfo](try member(v, "pageInfo"))}}}
 }
 
 // Issue asks for the issue and the first page of every connection in one request.
@@ -127,21 +137,23 @@ func Issue(c Client, id linear.Selector, options linear.DetailsOptions) linear.D
 	if options.Children { wanted = wanted + " " + page(childItems, "") }
 	if options.Comments { wanted = wanted + " " + page(commentItems, "") }
 	if options.Relations { wanted = wanted + " " + page(outboundItems, "") + " " + page(inboundItems, "") }
-	let data = try readAs[IssueData](try c.asked("issue(id: "+quoted(linear.Text(id))+") { "+wanted+" }"), "issue")
-	let n = data.Issue
-	let labels = joined[linear.Label](n.Labels, try decodeValue[[]linear.Label](try items(c, id, labelItems, pageOf[linear.Label](n.Labels))))
+	let answered = try c.asked("issue(id: " + quoted(linear.Text(id)) + ") { " + wanted + " }")
+	let issue = try member(compactjson.Parse(answer.Text(answered)), "issue")
+	let n = try decoded[IssueNode](issue)
+	let first = func(of connection) Option[compactjson.Value] { compactjson.Member(issue, of.Field) }
+	let labels = try decodedAll[linear.Label](try items(c, id, labelItems, first(labelItems)))
 	let mut children Option[[]linear.Reference] = None
-	if options.Children { children = Some[[]linear.Reference]{Value: joined[linear.Reference](n.Children, try decodeValue[[]linear.Reference](try items(c, id, childItems, pageOf[linear.Reference](n.Children))))} }
+	if options.Children { children = Some[[]linear.Reference]{Value: try decodedAll[linear.Reference](try items(c, id, childItems, first(childItems)))} }
 	let mut comments Option[[]linear.Comment] = None
 	if options.Comments {
 		let mut rows = []linear.Comment{}
-		for row in joined[CommentNode](n.Comments, try decodeValue[[]CommentNode](try items(c, id, commentItems, pageOf[CommentNode](n.Comments)))) { rows = rows.Append(linear.Comment{Id: row.Id, Body: row.Body, CreatedAt: row.CreatedAt, Url: row.Url, Author: optional(row.User)}) }
+		for row in try decodedAll[CommentNode](try items(c, id, commentItems, first(commentItems))) { rows = rows.Append(linear.Comment{Id: row.Id, Body: row.Body, CreatedAt: row.CreatedAt, Url: row.Url, Author: optional(row.User)}) }
 		comments = Some[[]linear.Comment]{Value: rows}
 	}
 	let mut relations Option[[]linear.Relation] = None
 	if options.Relations {
-		let mut rows = related("outbound", joined[RelationNode](n.Relations, try decodeValue[[]RelationNode](try items(c, id, outboundItems, pageOf[RelationNode](n.Relations)))))
-		for row in related("inbound", joined[RelationNode](n.InverseRelations, try decodeValue[[]RelationNode](try items(c, id, inboundItems, pageOf[RelationNode](n.InverseRelations))))) { rows = rows.Append(row) }
+		let mut rows = related("outbound", try decodedAll[RelationNode](try items(c, id, outboundItems, first(outboundItems))))
+		for row in related("inbound", try decodedAll[RelationNode](try items(c, id, inboundItems, first(inboundItems)))) { rows = rows.Append(row) }
 		relations = Some[[]linear.Relation]{Value: rows}
 	}
 	linear.Details{Id: n.Id, Identifier: n.Identifier, Title: n.Title, Url: n.Url, BranchName: n.BranchName, Priority: linear.Priority{Value: n.Priority, Label: n.PriorityLabel}, State: optional(n.State), Description: optional(n.Description), Team: optional(n.Team), Assignee: optional(n.Assignee), Project: optional(n.Project), Parent: optional(n.Parent), Labels: labels, Children: children, Comments: comments, Relations: relations}

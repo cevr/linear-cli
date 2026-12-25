@@ -1,0 +1,266 @@
+// Package compactjson decodes text that is known to be JSON without white space: what
+// answer.Scan keeps. One pass finds where every value is; after it a value is passed, or
+// found by its member's name, without reading its text again. A type is read through the
+// standard codec, as json.Decode reads it. To be deleted when std's own cursor costs the
+// same (bench/rows/cursor-by-mut).
+import bits
+import codec
+import json
+import strings
+import sync
+
+// text is a JSON text and its values in order, a member's name before its value: value k
+// is source[starts[k]:ends[k]], the values inside it are the ones before nexts[k], and
+// escaped[k] says that it is a string with a backslash.
+type text { source string, starts []int, ends []int, nexts []int, escaped []bool }
+
+// Value is one value of a text.
+type Value { all text, at int }
+
+// Reader is a place in a text: the next value, and the byte after what was read.
+type Reader { all text, next sync.Ref[int], byte sync.Ref[int] } implements codec.Reader
+
+// Decode is json.Decode of the value's text.
+func Decode[T wire](v Value) T fails json.Malformed needs wired[T] { try DecodeAt[T](v, v.at) }
+
+// DecodeAt is Decode of one of a list's Elements.
+func DecodeAt[T wire](list Value, element int) T fails json.Malformed needs wired[T] {
+	let r = Reader{all: list.all, next: sync.NewRef[int](element), byte: sync.NewRef[int](0)}
+	codec.Decode[T](r) catch {
+	case _:
+		return json.Malformed{Offset: 0, Reason: "a value of another shape"}
+	}
+}
+
+let lowBits uint64 = 0x0101010101010101
+let highBits uint64 = 0x8080808080808080
+
+// plainEnd is the index at or after start of the next quote or backslash. It reads eight
+// bytes at a time; the mask is exact up to its first marked byte, which is all it needs.
+func plainEnd(s string, start int) int {
+	let mut i = start
+	for i+8 <= len(s) {
+		let w = uint64(s[i]) | uint64(s[i+1])<<uint64(8) | uint64(s[i+2])<<uint64(16) | uint64(s[i+3])<<uint64(24) | uint64(s[i+4])<<uint64(32) | uint64(s[i+5])<<uint64(40) | uint64(s[i+6])<<uint64(48) | uint64(s[i+7])<<uint64(56)
+		let quote = w ^ 0x2222222222222222
+		let slash = w ^ 0x5c5c5c5c5c5c5c5c
+		let marks = ((quote-lowBits)&^quote | (slash-lowBits)&^slash) & highBits
+		if marks != 0 { return i + bits.TrailingZeros64(marks)/8 }
+		i = i + 8
+	}
+	for s[i] != '"' && s[i] != '\\' { i = i + 1 }
+	i
+}
+
+// Parse finds the values of source, which is JSON without white space, or empty.
+func Parse(source string) Value {
+	let n = len(source)
+	let mut starts = []int{}
+	let mut ends = []int{}
+	let mut nexts = []int{}
+	let mut escaped = []bool{}
+	let mut open = []int{}
+	let mut depth = 0
+	let mut i = 0
+	for i < n {
+		let c = source[i]
+		if c == ',' || c == ':' {
+			i = i + 1
+			continue
+		}
+		if c == ']' || c == '}' {
+			i = i + 1
+			depth = depth - 1
+			ends[open[depth]] = i
+			nexts[open[depth]] = len(starts)
+			continue
+		}
+		starts = starts.Append(i)
+		let mut slashed = false
+		if c == '"' {
+			i = plainEnd(source, i+1)
+			slashed = source[i] != '"'
+			for source[i] != '"' { i = plainEnd(source, i+2) }
+			i = i + 1
+		} else if c == '{' || c == '[' {
+			let k = len(ends)
+			if depth < len(open) { open[depth] = k } else { open = open.Append(k) }
+			depth = depth + 1
+			i = i + 1
+		} else {
+			i = i + 1
+			for i < n && source[i] != ',' && source[i] != ']' && source[i] != '}' { i = i + 1 }
+		}
+		ends = ends.Append(i)
+		nexts = nexts.Append(len(starts))
+		escaped = escaped.Append(slashed)
+	}
+	Value{all: text{source: source, starts: starts, ends: ends, nexts: nexts, escaped: escaped}, at: 0}
+}
+
+func opens(v Value, bracket byte) bool { v.at < len(v.all.starts) && v.all.source[v.all.starts[v.at]] == bracket }
+
+// Member is an object's member of that name.
+func Member(v Value, name string) Option[Value] {
+	if !v.opens('{') { return None }
+	let end = v.all.nexts[v.at]
+	let mut k = v.at + 1
+	for k < end {
+		if v.all.ends[k]-v.all.starts[k] == len(name)+2 && spelled(v.all, k) == name { return Some[Value]{Value: Value{all: v.all, at: k + 1}} }
+		k = v.all.nexts[k+1]
+	}
+	None
+}
+
+// Elements is where each element of a list is, or None when the value is no list.
+func Elements(v Value) Option[[]int] {
+	if !v.opens('[') { return None }
+	let end = v.all.nexts[v.at]
+	let mut found = []int{}
+	let mut k = v.at + 1
+	for k < end {
+		found = found.Append(k)
+		k = v.all.nexts[k]
+	}
+	Some[[]int]{Value: found}
+}
+
+// spelled is the string that value k spells.
+func spelled(t text, k int) string {
+	let last = t.ends[k] - 1
+	let mut from = t.starts[k] + 1
+	if !t.escaped[k] { return t.source[from:last] }
+	let mut i = plainEnd(t.source, from)
+	let mut out = []byte{}
+	for i < last {
+		let c = t.source[i+1]
+		let one = if c == '"' || c == '\\' {
+			c
+		} else if c == 'n' {
+			'\n'
+		} else if c == 't' {
+			'\t'
+		} else if c == 'r' {
+			'\r'
+		} else {
+			return json.Decode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, t.source[t.starts[k]:t.ends[k]]) catch {
+			case _:
+				""
+			}
+		}
+		out = out.AppendString(t.source[from:i])
+		out = out.Append(one)
+		from = i + 2
+		i = plainEnd(t.source, from)
+	}
+	out = out.AppendString(t.source[from:last])
+	strings.FromBytes(out)
+}
+
+// Path is not kept: the callers give one message for every answer of another shape.
+func Path(_ Reader) string { "" }
+
+func Peek(r Reader) codec.WireKind {
+	let k = r.next.Get()
+	if k >= len(r.all.starts) || k > 0 && !r.More() { return codec.WireEnd }
+	let c = r.all.source[r.all.starts[k]]
+	if c == '"' { return codec.WireString }
+	if c == '{' { return codec.WireObject }
+	if c == '[' { return codec.WireList }
+	if c == 'n' { return codec.WireNull }
+	if c == 't' || c == 'f' { return codec.WireBool }
+	codec.WireNumber
+}
+
+func wrong(want string) codec.WireWrongKind { codec.WireWrongKind{Path: "", Want: want} }
+
+func passed(r Reader, k int) {
+	r.next.Set(r.all.nexts[k])
+	r.byte.Set(r.all.ends[k])
+}
+
+func TakeNull(r Reader) bool {
+	if r.Peek() != codec.WireNull { return false }
+	r.passed(r.next.Get())
+	true
+}
+
+func Bool(r Reader) bool fails codec.WireWrongKind {
+	if r.Peek() != codec.WireBool { return wrong("a boolean") }
+	let k = r.next.Get()
+	r.passed(k)
+	r.all.source[r.all.starts[k]] == 't'
+}
+
+func Number(r Reader) string fails codec.WireWrongKind {
+	if r.Peek() != codec.WireNumber { return wrong("a number") }
+	let k = r.next.Get()
+	r.passed(k)
+	r.all.source[r.all.starts[k]:r.all.ends[k]]
+}
+
+func Int(r Reader) int64 fails codec.WireWrongKind {
+	json.Decode(json.Codec[int64]{MaxBytes: 0, MaxDepth: 0}, try r.Number()) catch {
+	case _:
+		return wrong("an integer")
+	}
+}
+
+func Uint(r Reader) uint64 fails codec.WireWrongKind {
+	json.Decode(json.Codec[uint64]{MaxBytes: 0, MaxDepth: 0}, try r.Number()) catch {
+	case _:
+		return wrong("an unsigned integer")
+	}
+}
+
+func Float(r Reader) float64 fails codec.WireWrongKind {
+	json.Decode(json.Codec[float64]{MaxBytes: 0, MaxDepth: 0}, try r.Number()) catch {
+	case _:
+		return wrong("a number")
+	}
+}
+
+func String(r Reader) string fails codec.WireWrongKind {
+	if r.Peek() != codec.WireString { return wrong("a string") }
+	r.Key()
+}
+
+func StringBytes(r Reader, into []byte) []byte fails codec.WireWrongKind {
+	into.AppendString(try r.String())
+}
+
+func began(r Reader) {
+	let k = r.next.Get()
+	r.next.Set(k + 1)
+	r.byte.Set(r.all.starts[k] + 1)
+}
+
+func BeginList(r Reader) fails codec.WireWrongKind {
+	if r.Peek() != codec.WireList { return codec.WireWrongKind{Path: "", Want: "an array"} }
+	r.began()
+}
+
+func BeginObject(r Reader) fails codec.WireWrongKind {
+	if r.Peek() != codec.WireObject { return codec.WireWrongKind{Path: "", Want: "an object"} }
+	r.began()
+}
+
+// Tag is never asked for: no type read here is a union.
+func Tag(_ Reader) string fails codec.WireMissingField { codec.WireMissingField{Path: "", Field: "_tag"} }
+
+func More(r Reader) bool {
+	let c = r.all.source[r.byte.Get()]
+	c != ']' && c != '}'
+}
+
+func Key(r Reader) string {
+	let k = r.next.Get()
+	r.passed(k)
+	spelled(r.all, k)
+}
+
+func Skip(r Reader) { r.passed(r.next.Get()) }
+
+func End(r Reader) {
+	for r.More() { r.Skip() }
+	r.byte.Set(r.byte.Get() + 1)
+}
