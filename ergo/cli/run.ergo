@@ -168,17 +168,31 @@ func teams(asJson bool) fails linear.ApiError | linear.AuthError | credential.No
 		io.Stdout.Println("No teams found.")
 		return
 	}
-	io.Stdout.Println("\nTeams:\n")
+	let mut out = strings.NewBuilder()
+	out.Grow(16 + len(teams)*48)
+	out.WriteString("\nTeams:\n\n")
 	for t in teams {
-		let d = match t.Description {
-		case None:
-			""
-		case Some[string] as p:
-			" - " + p.Value
+		out.WriteString("  ")
+		let mut ascii = true
+		for i in 0..len(t.Key) { if t.Key[i] >= 128 { ascii = false } }
+		if ascii {
+			out.WriteString(t.Key)
+			if len(t.Key) < 8 { out.WriteString(padSpaces[:8-len(t.Key)]) }
+		} else {
+			out.WriteString(strings.PadRight(t.Key, 8, ' '))
 		}
-		io.Stdout.Println("  " + strings.PadRight(t.Key, 8, ' ') + " " + t.Name + d)
+		out.WriteByte(' ')
+		out.WriteString(t.Name)
+		match t.Description {
+		case None:
+		case Some[string] as p:
+			out.WriteString(" - ")
+			out.WriteString(p.Value)
+		}
+		out.WriteByte('\n')
 	}
-	io.Stdout.Println("")
+	out.WriteByte('\n')
+	io.Stdout.Print(out.String())
 }
 
 func projects(asJson bool) fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Tracker | io.Stdout {
