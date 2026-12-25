@@ -19,6 +19,15 @@ type WireStatus { Emoji json.Optional[string], Label json.Optional[string] }
 type WireViewer { Id string, Name string, Email string, Admin bool, Status json.Optional[WireStatus] }
 type WireTeam { Id string, Key string, Name string, Description json.Optional[string] }
 
+// listText is json.Encode of a list, its rows encoded one by one: on the native route the
+// standard encoder copies all it has written at each string it adds. To be deleted when
+// std lands (bench/rows/encode-is-quadratic).
+func listText[T wire](rows []T) string needs wired[T] {
+	let mut texts = []string{}
+	for row in rows { texts = texts.Append(json.Encode(json.Codec[T]{MaxBytes: 0, MaxDepth: 0}, row)) }
+	"[" + strings.Join(texts, ",") + "]"
+}
+
 func wireString(s Option[string]) json.Optional[string] {
 	match s {
 	case None:
@@ -123,7 +132,7 @@ func teams(asJson bool) fails linear.ApiError | linear.AuthError | credential.No
 	if asJson {
 		let mut encodedTeams = []WireTeam{}
 		for t in teams { encodedTeams = encodedTeams.Append(WireTeam{Id: t.Id, Key: t.Key, Name: t.Name, Description: wireString(t.Description)}) }
-		io.Stdout.Println(json.Encode(json.Codec[[]WireTeam]{MaxBytes: 0, MaxDepth: 0}, encodedTeams))
+		io.Stdout.Println(listText(encodedTeams))
 		return
 	}
 	if len(teams) == 0 {
@@ -146,7 +155,7 @@ func teams(asJson bool) fails linear.ApiError | linear.AuthError | credential.No
 func projects(asJson bool) fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Tracker | io.Stdout {
 	let projects = try linear.Tracker.Projects()
 	if asJson {
-		io.Stdout.Println(json.Encode(json.Codec[[]linear.Project]{MaxBytes: 0, MaxDepth: 0}, projects))
+		io.Stdout.Println(listText(projects))
 		return
 	}
 	if len(projects) == 0 {
