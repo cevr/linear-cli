@@ -1,0 +1,13 @@
+import json
+
+type one { Name string, Texts []string, N int, F float64, Flag bool, Inner json.Nullable[inner], List []inner, Maybe json.Optional[string], None json.Optional[inner] }
+
+// EncodesAsStd: what is written is what json.Encode writes, whatever the text.
+law EncodesAsStd(s string, texts []string, n int, f float64, flag bool, odds []uint8) {
+	let hard = []string{"\"", "\\", "\n", "\t", "\r", "\b", "\u0001", "\u007f", "é", "\u2028", "\u2029", "\u20ac", "😀", "\xff", "\xe2\x80", "<&>/", "a run of plain text"}
+	let mut mixed = ""
+	for o in odds { mixed = mixed + hard[int(o)%len(hard)] }
+	let row = inner{Id: mixed, N: n}
+	let v = one{Name: s, Texts: texts.Append(mixed), N: n, F: if f == f && f-f == 0.0 { f } else { 0.5 }, Flag: flag, Inner: if flag { json.Null } else { json.NonNull[inner]{Value: row} }, List: if flag { []inner{} } else { []inner{row, row} }, Maybe: if flag { json.Present[string]{Value: mixed} } else { json.Absent }, None: json.Absent}
+	Encode(v) == json.Encode(json.Codec[one]{MaxBytes: 0, MaxDepth: 0}, v)
+}

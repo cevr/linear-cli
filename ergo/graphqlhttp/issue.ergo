@@ -67,7 +67,7 @@ func member(v compactjson.Value, name string) compactjson.Value fails linear.Api
 	}
 }
 
-func quoted(text string) string { json.Encode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, text) }
+func quoted(text string) string { compactjson.Encode(text) }
 
 func MyIssues(c Client, state Option[string], limit int) []linear.Summary fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
 	let filter = match state {

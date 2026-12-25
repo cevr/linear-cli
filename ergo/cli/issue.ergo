@@ -2,6 +2,7 @@ import fs
 import io
 import json
 import linearport/commandline
+import linearport/compactjson
 import linearport/credential
 import linearport/files
 import linearport/linear
@@ -79,7 +80,7 @@ func issueRead(command string, v commandline.Values) fails os.Exit | linear.Inva
 			return
 		}
 		if commandline.Enabled(v, asJson) {
-			io.Stdout.Println(listText(listed))
+			io.Stdout.Println(compactjson.Encode(listed))
 			return
 		}
 		if len(listed) == 0 {
@@ -106,7 +107,7 @@ func issueRead(command string, v commandline.Values) fails os.Exit | linear.Inva
 	if commandline.Enabled(v, asJson) {
 		let mut rows = []WireDetails{}
 		for d in details { rows = rows.Append(wireDetails(d)) }
-		io.Stdout.Print(listText(rows))
+		io.Stdout.Print(compactjson.Encode(rows))
 		io.Stdout.Println("")
 		return
 	}
@@ -141,7 +142,7 @@ func issueList(v commandline.Values) fails linear.InvalidInput | linear.ApiError
 	if commandline.Enabled(v, asJson) {
 		let mut rows = []WireSummary{}
 		for d in displayed { rows = rows.Append(WireSummary{Id: d.Id, Identifier: d.Identifier, Title: d.Title, Url: d.Url, BranchName: d.BranchName, Priority: d.Priority, State: wireOption(d.State)}) }
-		io.Stdout.Println(listText(rows))
+		io.Stdout.Println(compactjson.Encode(rows))
 		return
 	}
 	if len(issues) == 0 {

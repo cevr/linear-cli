@@ -2,6 +2,7 @@ import io
 import json
 import linearport/claims
 import linearport/commandline
+import linearport/compactjson
 import linearport/credential
 import linearport/exchange
 import linearport/linear
@@ -38,7 +39,7 @@ func issueWrite(command string, v commandline.Values) fails os.Exit | linear.Inv
 	if command == "comment" {
 		let body = try linear.ValidateText("Comment body", commandline.Text(v, bodyFlag, ""), 100000, false)
 		if commandline.Enabled(v, dryRunFlag) {
-			io.Stdout.Println(json.Encode(json.Codec[CommentDry]{MaxBytes: 0, MaxDepth: 0}, CommentDry{DryRun: true, Operation: "issue.comment", Input: CommentInput{Id: linear.Text(id), Body: body}}))
+			io.Stdout.Println(compactjson.Encode(CommentDry{DryRun: true, Operation: "issue.comment", Input: CommentInput{Id: linear.Text(id), Body: body}}))
 			return
 		}
 		io.Stdout.Println(claims.Text(claims.Commented{By: try linear.Writer.Comment(id, body)}, commandline.Enabled(v, asJson)))
@@ -46,7 +47,7 @@ func issueWrite(command string, v commandline.Values) fails os.Exit | linear.Inv
 	}
 	let plan = try linear.PlanStart(id)
 	if commandline.Enabled(v, dryRunFlag) {
-		io.Stdout.Println(json.Encode(json.Codec[StartDry]{MaxBytes: 0, MaxDepth: 0}, StartDry{DryRun: true, Operation: "issue.start", Input: IdInput{Id: linear.Text(id)}, Result: plan}))
+		io.Stdout.Println(compactjson.Encode(StartDry{DryRun: true, Operation: "issue.start", Input: IdInput{Id: linear.Text(id)}, Result: plan}))
 		return
 	}
 	io.Stdout.Println(claims.Text(claims.Started{By: try linear.Writer.Start(plan)}, commandline.Enabled(v, asJson)))
@@ -119,7 +120,7 @@ func create(v commandline.Values) fails linear.InvalidInput | linear.ApiError | 
 			Some[string]{Value: linear.Text(p.Value)}
 		}
 		let output = WireCreate{Title: input.Title, TeamId: input.TeamId, Description: wireOption(input.Description), Parent: wireOption(parent), ProjectId: wireOption(input.ProjectId), Priority: wireOption(input.Priority)}
-		io.Stdout.Println(json.Encode(json.Codec[CreateDry]{MaxBytes: 0, MaxDepth: 0}, CreateDry{DryRun: true, Operation: "issue.create", Input: output}))
+		io.Stdout.Println(compactjson.Encode(CreateDry{DryRun: true, Operation: "issue.create", Input: output}))
 		return
 	}
 	io.Stdout.Println(claims.Text(claims.Created{By: try linear.Writer.Create(input)}, commandline.Enabled(v, asJson)))

@@ -45,7 +45,7 @@ func after(p PageInfo) string fails linear.ApiError {
 	case json.Null:
 		linear.ApiError{Message: "paginated response has no cursor"}
 	case json.NonNull[string] as c:
-		", after:" + json.Encode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, c.Value)
+		", after:" + compactjson.Encode(c.Value)
 	}
 }
 

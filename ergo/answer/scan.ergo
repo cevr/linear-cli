@@ -64,10 +64,10 @@ func eight(s string, i int) uint64 {
 	uint64(s[i]) | uint64(s[i+1])<<uint64(8) | uint64(s[i+2])<<uint64(16) | uint64(s[i+3])<<uint64(24) | uint64(s[i+4])<<uint64(32) | uint64(s[i+5])<<uint64(40) | uint64(s[i+6])<<uint64(48) | uint64(s[i+7])<<uint64(56)
 }
 
-// plainEnd is the index at or after start of the first byte that a string cannot hold as
+// PlainEnd is the index at or after start of the first byte that a string cannot hold as
 // it is: a quote, a backslash, a control character, or one past ASCII. It reads eight
 // bytes at a time. Each mask is exact up to its first marked byte, which is all it needs.
-func plainEnd(s string, start int) int {
+func PlainEnd(s string, start int) int {
 	let mut i = start
 	for i+8 <= len(s) {
 		let w = eight(s, i)
@@ -94,9 +94,9 @@ func recoded(text string) string fails Malformed {
 
 func continues(c byte) bool { c >= 128 && c < 192 }
 
-// wide is the length of the character past ASCII at i that json.Encode writes as it is,
+// Wide is the length of the character past ASCII at i that json.Encode writes as it is,
 // or 0: U+2028 and U+2029 are escaped, and bytes that are no UTF-8 are replaced.
-func wide(s string, i int) int {
+func Wide(s string, i int) int {
 	let c = s[i]
 	if c < 194 || c > 244 { return 0 }
 	if c < 224 { return if i+1 < len(s) && continues(s[i+1]) { 2 } else { 0 } }
@@ -219,7 +219,7 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 	let mut held = -1
 	for i < n {
 		if at == inString {
-			i = plainEnd(part, i)
+			i = PlainEnd(part, i)
 			if i == n { break }
 			let c = part[i]
 			if c == '"' {
@@ -248,7 +248,7 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 			} else if c < 32 {
 				return Malformed{Reason: "a control character in a string"}
 			} else {
-				let size = wide(part, i)
+				let size = Wide(part, i)
 				if size > 0 {
 					i = i + size
 					continue
