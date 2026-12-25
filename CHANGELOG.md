@@ -1,5 +1,13 @@
 # @cvr/linear
 
+## 0.8.1
+
+### Patch Changes
+
+- [#13](https://github.com/cevr/linear-cli/pull/13) [`09eb173`](https://github.com/cevr/linear-cli/commit/09eb17344590bc6649638b8ea9e486a1ec17e7e7) Thanks [@cevr](https://github.com/cevr)! - Read and print large answers with less work: `issue view` sends one request where it sent up to six.
+
+  Short commands of the Go build may peak a few 16 KB pages higher than before: `--version` 1.0%, `issue view --help` 1.7%, an unknown command 1.0%, `team list` 1.9%, `project list --json` 3.0%, `issue create` 0.9%. Some commands of the native build take up to 2.5% more page faults. `bench/JOIN.md` has the numbers.
+
 ## 0.8.0
 
 ### Minor Changes
