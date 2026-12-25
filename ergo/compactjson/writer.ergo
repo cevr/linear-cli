@@ -1,0 +1,124 @@
+import codec
+import json
+import linearport/answer
+import strconv
+import strings
+
+// Text is JSON text being written, as json.Encode writes it: each string is added in runs,
+// in place. To be deleted when std lands (bench/rows/encode-is-quadratic).
+type Text {
+	..codec.Writer,
+	// taken is the text written.
+	taken() string,
+}
+
+type written { out []byte, comma bool } implements Text
+
+// Encode is json.Encode of v.
+func Encode[T wire](v T) string needs wired[T] {
+	let w Text = written{out: []byte{}, comma: false}
+	codec.Encode(v, w)
+	w.taken()
+}
+
+func taken(w written) string { strings.FromBytes(w.out) }
+
+func add(w mut written, text string) { w.out = w.out.AppendString(text) }
+
+// next writes the comma that is due; the one after what comes now is due then.
+func next(w mut written) {
+	if w.comma { w.out = w.out.Append(',') }
+	w.comma = true
+}
+
+func quoted(w mut written, s string) {
+	w.out = w.out.Append('"')
+	let mut from = 0
+	let mut i = answer.PlainEnd(s, 0)
+	for i < len(s) {
+		let c = s[i]
+		let short = if c == '"' || c == '\\' { c } else if c == '\n' { 'n' } else if c == '\t' { 't' } else if c == '\r' { 'r' } else { 0 }
+		if short != 0 {
+			if i > from { w.out = w.out.AppendString(s[from:i]) }
+			w.out = w.out.Append('\\')
+			w.out = w.out.Append(short)
+			from = i + 1
+			i = answer.PlainEnd(s, from)
+			continue
+		}
+		let size = if c == 127 { 1 } else { answer.Wide(s, i) }
+		if size == 0 {
+			let rest = json.Encode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, s[from:])
+			w.out = w.out.AppendString(rest[1:])
+			return
+		}
+		i = answer.PlainEnd(s, i+size)
+	}
+	if from == 0 { w.out = w.out.AppendString(s) } else if from < len(s) { w.out = w.out.AppendString(s[from:]) }
+	w.out = w.out.Append('"')
+}
+
+func Null(w mut written) {
+	w.next()
+	w.add("null")
+}
+
+func Bool(w mut written, b bool) {
+	w.next()
+	w.add(if b { "true" } else { "false" })
+}
+
+func Int(w mut written, n int64) {
+	w.next()
+	w.add(strconv.FormatInt(n, 10))
+}
+
+func Uint(w mut written, n uint64) {
+	w.next()
+	w.add(strconv.FormatUint(n, 10))
+}
+
+func Float(w mut written, f float64) {
+	w.next()
+	w.add(json.Encode(json.Codec[float64]{MaxBytes: 0, MaxDepth: 0}, f))
+}
+
+func Number(w mut written, text string) {
+	w.next()
+	w.add(text)
+}
+
+func String(w mut written, s string) {
+	w.next()
+	w.quoted(s)
+}
+
+func StringBytes(w mut written, b []byte) { w.String(strings.FromBytes(b)) }
+
+func opened(w mut written, bracket byte) {
+	w.next()
+	w.out = w.out.Append(bracket)
+	w.comma = false
+}
+
+func closed(w mut written, bracket byte) {
+	w.out = w.out.Append(bracket)
+	w.comma = true
+}
+
+func BeginList(w mut written, _ int)   { w.opened('[') }
+func EndList(w mut written)            { w.closed(']') }
+func BeginObject(w mut written, _ int) { w.opened('{') }
+func EndObject(w mut written)          { w.closed('}') }
+
+func Key(w mut written, k string) {
+	w.next()
+	w.quoted(k)
+	w.out = w.out.Append(':')
+	w.comma = false
+}
+
+func Tag(w mut written, name string) {
+	w.Key("_tag")
+	w.String(name)
+}

@@ -1,0 +1,7 @@
+// Native: a table put together from constants is put together at every start.
+import io
+import strings
+
+let classes = strings.Repeat("\x01", 32) + "\x00\x00\x01" + strings.Repeat("\x00", 57) + "\x01" + strings.Repeat("\x00", 34) + strings.Repeat("\x01", 129)
+
+func main() needs Ambient { io.NewHost().Println("\(len(classes))") }

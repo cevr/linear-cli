@@ -2,6 +2,7 @@ import fs
 import io
 import json
 import linearport/commandline
+import linearport/compactjson
 import linearport/credential
 import linearport/files
 import linearport/linear
@@ -17,7 +18,7 @@ func printSaved(saved []files.Saved, asJson bool) needs io.Stdout {
 	if asJson {
 		let mut rows = []WireSaved{}
 		for s in saved { rows = rows.Append(WireSaved{Url: s.Url, Path: s.Path, Bytes: s.Bytes, ContentType: wireOption(s.ContentType)}) }
-		io.Stdout.Println(json.Encode(json.Codec[[]WireSaved]{MaxBytes: 0, MaxDepth: 0}, rows))
+		io.Stdout.Println(compactjson.Encode(rows))
 		return
 	}
 	for s in saved { io.Stdout.Println("Saved " + s.Path + " (\(s.Bytes) bytes)") }

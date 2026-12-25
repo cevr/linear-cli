@@ -41,14 +41,7 @@ func loopback(value Option[string]) string fails os.Exit {
 // redirects to a second loopback origin that stands for storage.
 func main() fails os.Exit needs Ambient {
 	let process = os.NewHost()
-	let disk = fs.NewHost()
 	let out = io.NewHost()
-	let home = match process.Getenv("HOME") {
-	case Some[string] as h:
-		h.Value
-	case None:
-		""
-	}
 	if process.Getenv("LINEAR_PARITY_COMMANDS") != None {
 		out.Println(cli.Changing())
 		return
@@ -61,6 +54,16 @@ func main() fails os.Exit needs Ambient {
 	let patience = duration(int64(1ms) * int64(milliseconds))
 	let origin = try loopback(process.Getenv("LINEAR_PARITY_ORIGIN"))
 	let storage = try loopback(process.Getenv("LINEAR_PARITY_STORAGE_ORIGIN"))
+	let args = process.Args()
+	let handled = with context { io.Stdout: out } { try cli.TryStatic(args) }
+	if handled { return }
+	let disk = fs.NewHost()
+	let home = match process.Getenv("HOME") {
+	case Some[string] as h:
+		h.Value
+	case None:
+		""
+	}
 	let cwd = process.Getwd() catch {
 	case os.NoWorkdir:
 		"."
@@ -74,18 +77,23 @@ func main() fails os.Exit needs Ambient {
 	}
 	let clock = time.NewLiveScheduler()
 	let tracker = graphqlhttp.New(exchange.New(net, credentials, clock, patience))
-	let remote = http.NewNet(http.Origins{Values: []string{origin, storage}}, http.Limits{MaxBodyBytes: 67108864, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, http.Follow{MaxHops: 1}) catch {
-	case http.InvalidClient:
-		return os.Exit{Code: 1, Message: "Parity requires a loopback API origin"}
-	case http.InvalidLimits:
-		return os.Exit{Code: 1, Message: "invalid HTTP limits"}
+	let needsUploads = len(args) > 0 && (args[0] == "file" || (args[0] == "issue" && len(args) > 1 && args[1] == "files"))
+	let uploads linear.Uploads = if needsUploads {
+		let remote = http.NewNet(http.Origins{Values: []string{origin, storage}}, http.Limits{MaxBodyBytes: 67108864, MaxHeaderBytes: 65536, IdleTimeout: 30s, ReadHeaderTimeout: 30s, ReadBodyTimeout: 30s}, http.Follow{MaxHops: 1}) catch {
+		case http.InvalidClient:
+			return os.Exit{Code: 1, Message: "Parity requires a loopback API origin"}
+		case http.InvalidLimits:
+			return os.Exit{Code: 1, Message: "invalid HTTP limits"}
+		}
+		uploadhttp.New(remote, origin, "/uploads", credentials, clock, patience)
+	} else {
+		uploadhttp.Unused
 	}
-	let uploads = uploadhttp.New(remote, origin, "/uploads", credentials, clock, patience)
 	// The offline entry never starts a program: opening the key page always
 	// fails here, so a run cannot reach a browser.
 	let opener = exec.Script{Results: Map[string, exec.Result]{}}
 	let settings = tomlconfig.New(disk, cwd, home)
 	with context { linear.Settings: settings, linear.Tracker: tracker, linear.Reader: tracker, linear.Sessions: tracker, credential.Credentials: credentials, linear.Workflow: tracker, linear.Writer: tracker, linear.RawQueries: tracker, linear.RawChanges: tracker, linear.Uploads: uploads, io.Stdout: out, io.Stderr: io.NewErrors(), term.Terminal: term.NewHost(), exec.Runner: opener, cli.Workspace: cli.NewWorkspace(disk, cwd), fs.Files: disk, fs.Writes: disk } {
-		try cli.Run(process.Args())
+		try cli.Run(args)
 	}
 }

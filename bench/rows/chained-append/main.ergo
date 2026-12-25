@@ -1,0 +1,25 @@
+// Native: two appends in one statement copy the whole buffer each time; one each do not.
+// main chained N | main single N
+import io
+import os
+import strconv
+
+type text { out []byte }
+
+func chained(t mut text) { t.out = t.out.AppendString("0123456789").AppendString("x") }
+
+func single(t mut text) {
+	t.out = t.out.AppendString("0123456789")
+	t.out = t.out.AppendString("x")
+}
+
+func main() needs os.Ambient {
+	let args = os.NewHost().Args()
+	let n = strconv.Atoi(args[1]) catch {
+	case _:
+		0
+	}
+	let mut t = text{out: []byte{}}
+	for _ in 0..n { if args[0] == "chained" { chained(&t) } else { single(&t) } }
+	io.NewHost().Println("\(len(t.out))")
+}

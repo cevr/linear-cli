@@ -1,0 +1,31 @@
+import linearport/commandline
+import strings
+
+let lineWords = []string{"auth", "whoami", "team", "list", "project", "issue", "view", "start", "file", "download", "api", "isue", "--help", "--version", "--json", "--foo", "--", "ENG-1"}
+
+// answered is what a tree makes of a command line, in one text.
+func answered(tree commandline.Command, args []string) string {
+	let parsed = commandline.Parse(tree, version, args) catch {
+	case commandline.Refused as e:
+		return e.Help + e.Text
+	}
+	match parsed {
+	case commandline.Say as s:
+		s.Text
+	case commandline.Run as r:
+		r.Path + " " + strings.Join(commandline.Operands(r.Values), ",")
+	}
+}
+
+// TheBranchAnswersAsTheTree: the branch built for a command line reads it as the whole tree does.
+law TheBranchAnswersAsTheTree(picks []uint8) {
+	let mut args = []string{}
+	for p in picks { args = args.Append(lineWords[int(p)%len(lineWords)]) }
+	answered(rootFor(args), args) == answered(root(), args)
+}
+
+test AFlagBeforeTheGroup {
+	for args in [][]string{[]string{"--help", "issue", "list"}, []string{"--foo", "issue", "view"}, []string{"--json", "auth", "whoami"}} {
+		assert answered(rootFor(args), args) == answered(root(), args)
+	}
+}

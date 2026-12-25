@@ -1,0 +1,58 @@
+import json
+import strings
+
+type inner { Id string, N int }
+type sample { Name string, Flag bool, Inner json.Nullable[inner], List []inner, Maybe json.Optional[string] }
+
+let shapes = []string{"null", "true", "false", "0", "-12", "1.5", "1e3", "9223372036854775808", "{}", "[]", "\"\"", "\"a\\u0001\\nb\\\\\"", "{\"id\":\"x\",\"n\":3}", "{\"n\":3,\"other\":[{\"a\":\"]\"}],\"id\":\"\\\"\"}", "[{\"id\":\"x\",\"n\":3},{\"id\":\"y\",\"n\":-4}]", "[1,{\"id\":\"x\"}]"}
+
+func pick(ks []int, i int) string {
+	if i >= len(ks) { return shapes[i] }
+	shapes[((ks[i]%len(shapes))+len(shapes))%len(shapes)]
+}
+
+// DecodesAsStd: a text without white space reads as json.Decode reads it: the same value, or
+// refused by both.
+law DecodesAsStd(ks []int, s string, order bool) {
+	let quoted = json.Encode(json.Codec[string]{MaxBytes: 0, MaxDepth: 0}, s)
+	let mut members = []string{
+		"\"name\":" + if len(ks) > 6 { pick(ks, 6) } else { quoted },
+		"\"flag\":" + if len(ks) > 5 { pick(ks, 5) } else { "true" },
+		"\"inner\":" + if len(ks) > 0 { pick(ks, 0) } else { "null" },
+		"\"list\":" + if len(ks) > 1 { pick(ks, 1) } else { "[]" },
+		"\"else\":" + pick(ks, 2),
+	}
+	if len(ks) > 3 { members = members.Append("\"maybe\":" + if order { quoted } else { pick(ks, 3) }) }
+	if order { members = []string{members[4], members[3], members[2], members[1], members[0]} }
+	let text = "{" + strings.Join(members, ",") + "}"
+	let mut refused = false
+	let want Option[sample] = Some[sample]{Value: json.Decode(json.Codec[sample]{MaxBytes: 0, MaxDepth: 0}, text) catch {
+	case _:
+		refused = true
+		sample{Name: "", Flag: false, Inner: json.Null, List: []inner{}, Maybe: json.Absent}
+	}}
+	let got Option[sample] = Some[sample]{Value: Decode[sample](Parse(text)) catch {
+	case _:
+		return refused
+	}}
+	if refused || got != want { return false }
+	let name = Member(Parse(text), "name")
+	name != None
+}
+
+// ElementsAreRead: a list's elements are its values, and a member is found by its name.
+law ElementsAreRead(names []string) {
+	let quoted = json.Encode(json.Codec[[]string]{MaxBytes: 0, MaxDepth: 0}, names)
+	let mut read = []string{}
+	match Member(Parse("{\"other\":[{\"list\":1}],\"list\":"+quoted+"}"), "list") {
+	case Some[Value] as list:
+		for at in Elements(list.Value).GetOr([]int{}) {
+			read = read.Append(DecodeAt[string](list.Value, at) catch {
+			case _:
+				return false
+			})
+		}
+	case None:
+	}
+	read == names
+}

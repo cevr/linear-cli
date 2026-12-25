@@ -3,6 +3,7 @@ import fs
 import io
 import json
 import linearport/commandline
+import linearport/compactjson
 import linearport/credential
 import linearport/exchange
 import linearport/files
@@ -38,6 +39,44 @@ func wireViewer(v linear.Viewer) WireViewer {
 	WireViewer{Id: v.Id, Name: v.Name, Email: v.Email, Admin: v.Admin, Status: status}
 }
 
+func knownGroup(word string) bool {
+	word == "auth" || word == "team" || word == "project" || word == "issue" || word == "file" || word == "api"
+}
+
+func wantsHelpOrVersion(args []string) bool {
+	for arg in args {
+		if arg == "--" { return false }
+		if arg == "--version" || arg == "-v" || arg == "--help" || arg == "-h" { return true }
+	}
+	false
+}
+
+// TryStatic answers invocations that never need API, credential, config, or
+// browser providers (--version, --help, empty args, group hints, and unknown
+// top-level commands). Returns true when handled.
+func TryStatic(args []string) bool fails os.Exit needs io.Stdout {
+	if len(args) == 1 && (args[0] == "--version" || args[0] == "-v") {
+		io.Stdout.Println(version)
+		return true
+	}
+	if len(args) > 0 && knownGroup(args[0]) && !wantsHelpOrVersion(args) {
+		if !(len(args) == 1 && args[0] != "auth") { return false }
+	}
+	let decoded = decodedArgs(args)
+	let parsed = commandline.Parse(rootFor(decoded), version, decoded) catch {
+	case commandline.Refused as e:
+		io.Stdout.Println(e.Help)
+		return os.Exit{Code: 1, Message: e.Text}
+	}
+	match parsed {
+	case commandline.Say as s:
+		io.Stdout.Println(s.Text)
+		true
+	case commandline.Run:
+		false
+	}
+}
+
 func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawQueries | linear.RawChanges | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
 	run(decodedArgs(args)) catch {
 	case os.Exit as e:
@@ -68,7 +107,7 @@ func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | l
 }
 
 func run(args []string) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | exchange.Unknown | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawQueries | linear.RawChanges | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
-	let parsed = commandline.Parse(root(), version, args) catch {
+	let parsed = commandline.Parse(rootFor(args), version, args) catch {
 	case commandline.Refused as e:
 		io.Stdout.Println(e.Help)
 		return os.Exit{Code: 1, Message: e.Text}
@@ -123,30 +162,37 @@ func teams(asJson bool) fails linear.ApiError | linear.AuthError | credential.No
 	if asJson {
 		let mut encodedTeams = []WireTeam{}
 		for t in teams { encodedTeams = encodedTeams.Append(WireTeam{Id: t.Id, Key: t.Key, Name: t.Name, Description: wireString(t.Description)}) }
-		io.Stdout.Println(json.Encode(json.Codec[[]WireTeam]{MaxBytes: 0, MaxDepth: 0}, encodedTeams))
+		io.Stdout.Println(compactjson.Encode(encodedTeams))
 		return
 	}
 	if len(teams) == 0 {
 		io.Stdout.Println("No teams found.")
 		return
 	}
-	io.Stdout.Println("\nTeams:\n")
+	let mut out = strings.NewBuilder()
+	out.Grow(16 + len(teams)*48)
+	out.WriteString("\nTeams:\n\n")
 	for t in teams {
-		let d = match t.Description {
+		out.WriteString("  ")
+		out.WriteString(strings.PadRight(t.Key, 8, ' '))
+		out.WriteByte(' ')
+		out.WriteString(t.Name)
+		match t.Description {
 		case None:
-			""
 		case Some[string] as p:
-			" - " + p.Value
+			out.WriteString(" - ")
+			out.WriteString(p.Value)
 		}
-		io.Stdout.Println("  " + strings.PadRight(t.Key, 8, ' ') + " " + t.Name + d)
+		out.WriteByte('\n')
 	}
-	io.Stdout.Println("")
+	out.WriteByte('\n')
+	io.Stdout.Print(out.String())
 }
 
 func projects(asJson bool) fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Tracker | io.Stdout {
 	let projects = try linear.Tracker.Projects()
 	if asJson {
-		io.Stdout.Println(json.Encode(json.Codec[[]linear.Project]{MaxBytes: 0, MaxDepth: 0}, projects))
+		io.Stdout.Println(compactjson.Encode(projects))
 		return
 	}
 	if len(projects) == 0 {
@@ -161,7 +207,7 @@ func projects(asJson bool) fails linear.ApiError | linear.AuthError | credential
 func viewer(asJson bool) fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError needs linear.Tracker | io.Stdout {
 	let v = try linear.Tracker.Viewer()
 	if asJson {
-		io.Stdout.Println(json.Encode(json.Codec[WireViewer]{MaxBytes: 0, MaxDepth: 0}, wireViewer(v)))
+		io.Stdout.Println(compactjson.Encode(wireViewer(v)))
 		return
 	}
 	io.Stdout.Println("\nLogged in as:")

@@ -1,0 +1,20 @@
+import io
+
+type Tok { Kind string, Text string }
+type Parser { tokens []Tok, at int }
+type Step { tok Tok, next Parser }
+
+func take(p Parser) Step { Step{tok: p.tokens[p.at], next: Parser{..p, at: p.at + 1}} }
+
+func main() needs Ambient {
+	let mut toks = []Tok{}
+	for _ in 0..2000 { toks = toks.Append(Tok{Kind: "name", Text: "field"}) }
+	let mut p = Parser{tokens: toks, at: 0}
+	let mut total = 0
+	for p.at < len(p.tokens) {
+		let step = take(p)
+		total = total + len(step.tok.Text)
+		p = step.next
+	}
+	if total == 0 { io.NewHost().Println("0") }
+}

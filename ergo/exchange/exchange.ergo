@@ -5,6 +5,7 @@
 import http
 import json
 import linearport/answer
+import linearport/compactjson
 import linearport/credential
 import linearport/graphql
 import linearport/transport
@@ -58,7 +59,7 @@ func post(l Line, token credential.Token, document string, variables json.Value)
 	}
 	let request = http.Request{Method: "POST", Path: "/graphql", RawPath: "", Query: []http.Field{},
 		Header: []http.Field{http.Field{Name: "Content-Type", Value: "application/json"}, http.Field{Name: "Authorization", Value: key.Reveal()}},
-		Body:   http.Buffered{Text: json.Encode(json.Codec[Body]{MaxBytes: 0, MaxDepth: 0}, Body{Query: document, Variables: variables})}}
+		Body:   http.Buffered{Text: compactjson.Encode(Body{Query: document, Variables: variables})}}
 	let read = sync.NewRef[answer.Scan](answer.NewScan())
 	let net = l.net
 	let got = with context { time.Scheduler: l.clock } {

@@ -1,0 +1,766 @@
+{
+  "host": "darwin/arm64",
+  "ergo": "5b4af7e2ab",
+  "runs": 20,
+  "main": {
+    "native": {
+      "bytes": {
+        "bytes": 4755058,
+        "sections": {
+          "__text": 3803192,
+          "__cstring": 365372,
+          "__literal16": 848,
+          "__literal8": 192,
+          "__const": 392,
+          "__stubs": 1332,
+          "__data": 288820,
+          "__thread_vars": 24,
+          "__got": 888,
+          "__LINKEDIT": 282226
+        }
+      },
+      "commands": {
+        "version": {
+          "instructions": 17436499,
+          "cycles": 6592213,
+          "cpu_us": 1680,
+          "footprint": 2032072,
+          "faults": 330,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0275,
+            "footprint": 0
+          },
+          "allocations": 330,
+          "system_calls": 184
+        },
+        "help": {
+          "instructions": 17559006,
+          "cycles": 6638677,
+          "cpu_us": 1685,
+          "footprint": 2048456,
+          "faults": 334,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0156,
+            "footprint": 0.0056
+          },
+          "allocations": 425,
+          "system_calls": 184
+        },
+        "issue-list": {
+          "instructions": 47679796,
+          "cycles": 13852257,
+          "cpu_us": 3568,
+          "footprint": 2556336,
+          "faults": 429,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0042,
+            "footprint": 0.0064
+          },
+          "allocations": 12852,
+          "system_calls": 208
+        },
+        "issue-list-text": {
+          "instructions": 37932767,
+          "cycles": 11508787,
+          "cpu_us": 2946,
+          "footprint": 2392520,
+          "faults": 418,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0064,
+            "footprint": 0.0072
+          },
+          "allocations": 10756,
+          "system_calls": 203
+        },
+        "issue-view-text": {
+          "instructions": 197210273,
+          "cycles": 44978132,
+          "cpu_us": 11513,
+          "footprint": 3408352,
+          "faults": 490,
+          "requests": 6,
+          "error": {
+            "instructions": 0.0006,
+            "footprint": 0.0096
+          },
+          "allocations": 105354,
+          "system_calls": 339
+        },
+        "issue-view": {
+          "instructions": 271291100,
+          "cycles": 79886184,
+          "cpu_us": 20330,
+          "footprint": 4227504,
+          "faults": 542,
+          "requests": 6,
+          "error": {
+            "instructions": 0.0003,
+            "footprint": 0.0054
+          },
+          "allocations": 112386,
+          "system_calls": 352
+        },
+        "issue-create": {
+          "instructions": 20600524,
+          "cycles": 8522867,
+          "cpu_us": 2174,
+          "footprint": 2146760,
+          "faults": 408,
+          "requests": 2,
+          "error": {
+            "instructions": 0.0218,
+            "footprint": 0.0076
+          },
+          "allocations": 1805,
+          "system_calls": 221
+        },
+        "api-graphql": {
+          "instructions": 990710811,
+          "cycles": 200658077,
+          "cpu_us": 51014,
+          "footprint": 9470408,
+          "faults": 836,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0004,
+            "footprint": 0.0055
+          },
+          "allocations": 643786,
+          "system_calls": 343
+        },
+        "api-graphql-plain": {
+          "instructions": 419521382,
+          "cycles": 78836468,
+          "cpu_us": 20034,
+          "footprint": 9372104,
+          "faults": 830,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0005,
+            "footprint": 0.0055
+          },
+          "allocations": 77066,
+          "system_calls": 342
+        },
+        "team-list": {
+          "instructions": 19043730,
+          "cycles": 7689084,
+          "cpu_us": 1959,
+          "footprint": 2146760,
+          "faults": 390,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0175,
+            "footprint": 0.008
+          },
+          "allocations": 1042,
+          "system_calls": 201
+        },
+        "unknown": {
+          "instructions": 17686721,
+          "cycles": 6413217,
+          "cpu_us": 1637,
+          "footprint": 2048456,
+          "faults": 335,
+          "requests": 0,
+          "error": {
+            "instructions": 0.024,
+            "footprint": 0.0084
+          },
+          "allocations": 647,
+          "system_calls": 185
+        }
+      }
+    },
+    "go": {
+      "bytes": {
+        "bytes": 8991186,
+        "sections": {
+          "__text": 4005460,
+          "__symbol_stub1": 1344,
+          "__rodata": 50848,
+          "__gopclntab": 3153375,
+          "__go_type": 885784,
+          "__go_func": 6784,
+          "__got": 896,
+          "__go_buildinfo": 384,
+          "__go_fipsinfo": 120,
+          "__go_module": 568,
+          "__noptrdata": 305601,
+          "__data": 92962,
+          "__LINKEDIT": 274898
+        }
+      },
+      "commands": {
+        "version": {
+          "instructions": 39448428,
+          "cycles": 15959092,
+          "cpu_us": 4067,
+          "footprint": 4768392,
+          "faults": 889,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0089,
+            "footprint": 0.0109
+          },
+          "allocations": 693,
+          "system_calls": 501,
+          "allocated_bytes": 289616
+        },
+        "help": {
+          "instructions": 39768051,
+          "cycles": 16805039,
+          "cpu_us": 4302,
+          "footprint": 4784800,
+          "faults": 891,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0063,
+            "footprint": 0.0096
+          },
+          "allocations": 719,
+          "system_calls": 494,
+          "allocated_bytes": 293024
+        },
+        "issue-list": {
+          "instructions": 43424194,
+          "cycles": 18844328,
+          "cpu_us": 4795,
+          "footprint": 5604000,
+          "faults": 1015,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0091,
+            "footprint": 0.0092
+          },
+          "allocations": 1756,
+          "system_calls": 661,
+          "allocated_bytes": 719552
+        },
+        "issue-list-text": {
+          "instructions": 43732148,
+          "cycles": 18683972,
+          "cpu_us": 4748,
+          "footprint": 5489288,
+          "faults": 1005,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0327,
+            "footprint": 0.0209
+          },
+          "allocations": 1888,
+          "system_calls": 617,
+          "allocated_bytes": 625040
+        },
+        "issue-view-text": {
+          "instructions": 70520581,
+          "cycles": 29149456,
+          "cpu_us": 7499,
+          "footprint": 10322592,
+          "faults": 1316,
+          "requests": 6,
+          "error": {
+            "instructions": 0.0068,
+            "footprint": 0.0117
+          },
+          "allocations": 24987,
+          "system_calls": 1261,
+          "allocated_bytes": 4714328
+        },
+        "issue-view": {
+          "instructions": 72179652,
+          "cycles": 27776305,
+          "cpu_us": 7117,
+          "footprint": 10830520,
+          "faults": 1351,
+          "requests": 6,
+          "error": {
+            "instructions": 0.0048,
+            "footprint": 0.0101
+          },
+          "allocations": 24870,
+          "system_calls": 1227,
+          "allocated_bytes": 5121256
+        },
+        "issue-create": {
+          "instructions": 42470266,
+          "cycles": 19951776,
+          "cpu_us": 5144,
+          "footprint": 5391008,
+          "faults": 1007,
+          "requests": 2,
+          "error": {
+            "instructions": 0.011,
+            "footprint": 0.0122
+          },
+          "allocations": 1273,
+          "system_calls": 653,
+          "allocated_bytes": 474240
+        },
+        "api-graphql": {
+          "instructions": 215133520,
+          "cycles": 60476821,
+          "cpu_us": 15487,
+          "footprint": 32686776,
+          "faults": 2662,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0017,
+            "footprint": 0.0023
+          },
+          "allocations": 159984,
+          "system_calls": 2825,
+          "allocated_bytes": 26424608
+        },
+        "api-graphql-plain": {
+          "instructions": 105714583,
+          "cycles": 33890311,
+          "cpu_us": 8676,
+          "footprint": 18383520,
+          "faults": 1787,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0046,
+            "footprint": 0.0036
+          },
+          "allocations": 15206,
+          "system_calls": 1102,
+          "allocated_bytes": 13326336
+        },
+        "team-list": {
+          "instructions": 41364518,
+          "cycles": 17693176,
+          "cpu_us": 4500,
+          "footprint": 5128816,
+          "faults": 981,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0096,
+            "footprint": 0.0067
+          },
+          "allocations": 1043,
+          "system_calls": 612,
+          "allocated_bytes": 414248
+        },
+        "unknown": {
+          "instructions": 39575208,
+          "cycles": 15078257,
+          "cpu_us": 3865,
+          "footprint": 4784776,
+          "faults": 892,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0127,
+            "footprint": 0.0084
+          },
+          "allocations": 865,
+          "system_calls": 522,
+          "allocated_bytes": 309776
+        }
+      }
+    }
+  },
+  "head": {
+    "native": {
+      "bytes": {
+        "bytes": 4875378,
+        "sections": {
+          "__text": 3897656,
+          "__cstring": 359684,
+          "__literal16": 848,
+          "__literal8": 192,
+          "__const": 392,
+          "__stubs": 1332,
+          "__data": 294100,
+          "__thread_vars": 24,
+          "__got": 888,
+          "__LINKEDIT": 287858
+        }
+      },
+      "commands": {
+        "version": {
+          "instructions": 16351117,
+          "cycles": 5808322,
+          "cpu_us": 1479,
+          "footprint": 1950152,
+          "faults": 295,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0082,
+            "footprint": 0.0059
+          },
+          "allocations": 39,
+          "system_calls": 170
+        },
+        "help": {
+          "instructions": 17078215,
+          "cycles": 6096215,
+          "cpu_us": 1580,
+          "footprint": 1982920,
+          "faults": 319,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0253,
+            "footprint": 0.0029
+          },
+          "allocations": 73,
+          "system_calls": 172
+        },
+        "issue-list": {
+          "instructions": 30193198,
+          "cycles": 9809253,
+          "cpu_us": 2525,
+          "footprint": 2392520,
+          "faults": 423,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0379,
+            "footprint": 0.0024
+          },
+          "allocations": 2005,
+          "system_calls": 205
+        },
+        "issue-list-text": {
+          "instructions": 27169502,
+          "cycles": 9256060,
+          "cpu_us": 2366,
+          "footprint": 2359728,
+          "faults": 420,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0049,
+            "footprint": 0.0024
+          },
+          "allocations": 2032,
+          "system_calls": 202
+        },
+        "issue-view-text": {
+          "instructions": 47138368,
+          "cycles": 13106922,
+          "cpu_us": 3365,
+          "footprint": 3359200,
+          "faults": 499,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0068,
+            "footprint": 0.0097
+          },
+          "allocations": 6775,
+          "system_calls": 254
+        },
+        "issue-view": {
+          "instructions": 59802258,
+          "cycles": 15483927,
+          "cpu_us": 3945,
+          "footprint": 3539376,
+          "faults": 507,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0012,
+            "footprint": 0.0046
+          },
+          "allocations": 10113,
+          "system_calls": 251
+        },
+        "issue-create": {
+          "instructions": 20157267,
+          "cycles": 8137253,
+          "cpu_us": 2073,
+          "footprint": 2146760,
+          "faults": 417,
+          "requests": 2,
+          "error": {
+            "instructions": 0.021,
+            "footprint": 0.0054
+          },
+          "allocations": 1414,
+          "system_calls": 220
+        },
+        "api-graphql": {
+          "instructions": 132188354,
+          "cycles": 25637802,
+          "cpu_us": 6548,
+          "footprint": 5702088,
+          "faults": 609,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0022,
+            "footprint": 0.0061
+          },
+          "allocations": 9409,
+          "system_calls": 379
+        },
+        "api-graphql-plain": {
+          "instructions": 108851341,
+          "cycles": 22687635,
+          "cpu_us": 5782,
+          "footprint": 5505456,
+          "faults": 597,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0027,
+            "footprint": 0.0084
+          },
+          "allocations": 815,
+          "system_calls": 430
+        },
+        "team-list": {
+          "instructions": 18311001,
+          "cycles": 7273625,
+          "cpu_us": 1854,
+          "footprint": 2146760,
+          "faults": 387,
+          "requests": 1,
+          "error": {
+            "instructions": 0.02,
+            "footprint": 0.0054
+          },
+          "allocations": 687,
+          "system_calls": 202
+        },
+        "unknown": {
+          "instructions": 16762280,
+          "cycles": 5864279,
+          "cpu_us": 1494,
+          "footprint": 1966536,
+          "faults": 318,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0152,
+            "footprint": 0.0059
+          },
+          "allocations": 108,
+          "system_calls": 174
+        }
+      }
+    },
+    "go": {
+      "bytes": {
+        "bytes": 9209266,
+        "sections": {
+          "__text": 4140548,
+          "__symbol_stub1": 1344,
+          "__rodata": 50016,
+          "__gopclntab": 3209978,
+          "__go_type": 899592,
+          "__go_func": 7520,
+          "__got": 896,
+          "__go_buildinfo": 384,
+          "__go_fipsinfo": 120,
+          "__go_module": 568,
+          "__noptrdata": 306817,
+          "__data": 97330,
+          "__LINKEDIT": 279986
+        }
+      },
+      "commands": {
+        "version": {
+          "instructions": 38937307,
+          "cycles": 15667272,
+          "cpu_us": 4040,
+          "footprint": 4768392,
+          "faults": 869,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0076,
+            "footprint": 0.0172
+          },
+          "allocations": 557,
+          "system_calls": 480,
+          "allocated_bytes": 272880
+        },
+        "help": {
+          "instructions": 39310309,
+          "cycles": 16075588,
+          "cpu_us": 4138,
+          "footprint": 4915848,
+          "faults": 883,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0101,
+            "footprint": 0.01
+          },
+          "allocations": 573,
+          "system_calls": 485,
+          "allocated_bytes": 276336
+        },
+        "issue-list": {
+          "instructions": 43871186,
+          "cycles": 19172105,
+          "cpu_us": 4879,
+          "footprint": 5653104,
+          "faults": 1020,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0143,
+            "footprint": 0.0061
+          },
+          "allocations": 1162,
+          "system_calls": 634,
+          "allocated_bytes": 688616
+        },
+        "issue-list-text": {
+          "instructions": 43447214,
+          "cycles": 18960690,
+          "cpu_us": 4848,
+          "footprint": 5538440,
+          "faults": 1012,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0268,
+            "footprint": 0.0089
+          },
+          "allocations": 1085,
+          "system_calls": 636,
+          "allocated_bytes": 582952
+        },
+        "issue-view-text": {
+          "instructions": 48420266,
+          "cycles": 20754627,
+          "cpu_us": 5324,
+          "footprint": 6865544,
+          "faults": 1100,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0087,
+            "footprint": 0.0119
+          },
+          "allocations": 1899,
+          "system_calls": 725,
+          "allocated_bytes": 1608280
+        },
+        "issue-view": {
+          "instructions": 50176638,
+          "cycles": 20286206,
+          "cpu_us": 5137,
+          "footprint": 7357064,
+          "faults": 1136,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0109,
+            "footprint": 0.0223
+          },
+          "allocations": 1794,
+          "system_calls": 711,
+          "allocated_bytes": 2048032
+        },
+        "issue-create": {
+          "instructions": 42978759,
+          "cycles": 20255316,
+          "cpu_us": 5172,
+          "footprint": 5423776,
+          "faults": 1009,
+          "requests": 2,
+          "error": {
+            "instructions": 0.0131,
+            "footprint": 0.0127
+          },
+          "allocations": 1157,
+          "system_calls": 615,
+          "allocated_bytes": 482248
+        },
+        "api-graphql": {
+          "instructions": 87103312,
+          "cycles": 30780075,
+          "cpu_us": 7871,
+          "footprint": 12583584,
+          "faults": 1434,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0041,
+            "footprint": 0.0078
+          },
+          "allocations": 1284,
+          "system_calls": 1087,
+          "allocated_bytes": 7251176
+        },
+        "api-graphql-plain": {
+          "instructions": 72690634,
+          "cycles": 25093484,
+          "cpu_us": 6420,
+          "footprint": 6505120,
+          "faults": 1062,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0072,
+            "footprint": 0.0076
+          },
+          "allocations": 1063,
+          "system_calls": 912,
+          "allocated_bytes": 1533856
+        },
+        "team-list": {
+          "instructions": 41292693,
+          "cycles": 17713374,
+          "cpu_us": 4517,
+          "footprint": 5178016,
+          "faults": 986,
+          "requests": 1,
+          "error": {
+            "instructions": 0.0141,
+            "footprint": 0.01
+          },
+          "allocations": 929,
+          "system_calls": 591,
+          "allocated_bytes": 393024
+        },
+        "unknown": {
+          "instructions": 39093242,
+          "cycles": 15025088,
+          "cpu_us": 3858,
+          "footprint": 4784800,
+          "faults": 877,
+          "requests": 0,
+          "error": {
+            "instructions": 0.0083,
+            "footprint": 0.012
+          },
+          "allocations": 592,
+          "system_calls": 510,
+          "allocated_bytes": 277320
+        }
+      }
+    }
+  },
+  "floors": {
+    "empty C": {
+      "instructions": 8201385,
+      "cycles": 3671383,
+      "cpu_us": 935,
+      "footprint": 1278360,
+      "faults": 187
+    },
+    "empty Ergo, native": {
+      "instructions": 12880127,
+      "cycles": 4878858,
+      "cpu_us": 1245,
+      "footprint": 1327560,
+      "faults": 199
+    },
+    "empty Ergo, Go": {
+      "instructions": 16666513,
+      "cycles": 7013389,
+      "cpu_us": 1787,
+      "footprint": 3097176,
+      "faults": 381
+    },
+    "linear with an empty main, native": {
+      "instructions": 16301898,
+      "cycles": 5837984,
+      "cpu_us": 1510,
+      "footprint": 1966512,
+      "faults": 292
+    },
+    "linear with an empty main, Go": {
+      "instructions": 38989202,
+      "cycles": 17695116,
+      "cpu_us": 4549,
+      "footprint": 4768392,
+      "faults": 855
+    }
+  }
+}

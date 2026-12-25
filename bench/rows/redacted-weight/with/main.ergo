@@ -1,0 +1,7 @@
+import config
+import io
+
+func main() needs Ambient {
+	let s = config.NewRedacted("tok")
+	if len(s.Reveal()) == 0 { io.NewHost().Println("x") }
+}

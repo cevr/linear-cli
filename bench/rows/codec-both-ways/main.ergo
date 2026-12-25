@@ -1,0 +1,10 @@
+import io
+import json
+
+type WireRow { Id string, Title string, Body string, State string, Priority int, Label string, Url string, Branch string }
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let s = json.Encode(json.Codec[WireRow]{MaxBytes: 0, MaxDepth: 0}, WireRow{Id: "1", Title: "t", Body: "b", State: "s", Priority: 1, Label: "l", Url: "u", Branch: "br"})
+	if len(s) == 0 { out.Println(s) }
+}

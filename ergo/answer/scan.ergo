@@ -1,16 +1,21 @@
 // Package answer reads a GraphQL answer's JSON while it arrives. It keeps the text
 // of each member of the answer without its white space, and no copy of the rest: a
 // decoded tree of a 50 MB answer is many times its text.
+import bits
 import json
 import linearport/ecma
 import strings
+import utf8
 
 // MaxNesting is past what the original's own stack printed (it failed between
 // 40,000 and 45,000 levels) and far inside ours.
 let MaxNesting = 100000
 
-// A finished piece of text is at least this long, and no piece is much longer.
+// A finished piece of text is at least this long.
 let pieceBytes = 65536
+
+// A run of the text this long is a piece as it is: it is not copied into the one being written.
+let runBytes = 4096
 
 // rawBytes is how much of the text is also kept as it came, for an answer that
 // is not JSON: its refusal quotes it.
@@ -22,38 +27,68 @@ type Malformed { Reason string }
 type Member { Key string, Value Data }
 
 // place is what the scan expects next.
-type place = value{} | first{} | key{} | colon{} | after{} | inString{} | inWord{} | done{}
+type place = value{} | first{} | key{} | colon{} | after{} | inString{} | done{}
 
-// Scan is the state between two parts of a text. lists holds one entry for each
-// open list (true) or object. odd holds the part of a string that needs the
-// codec: escapes and characters past ASCII, whole. escape says which of the two it
-// is; need is how many hex digits it still lacks, or -1 for the byte after a
-// backslash; half says it ends in the first half of a surrogate pair.
+// Scan is the state between two parts of a text. lists holds for each open value
+// whether it is a list (true) or an object; depth is how many are open. held is the end
+// of the last part when it cuts a word, an escape or a character: the next part is read
+// after it.
 type Scan {
 	at      place,
 	lists   []bool,
+	depth   int,
 	isKey   bool,
-	odd     string,
-	escape  bool,
-	need    int,
-	half    bool,
-	word    strings.Builder,
+	held    string,
 	name    string,
-	out     strings.Builder,
+	out     []byte,
 	pieces  []string,
 	members []Member,
 	object  bool,
-	raw     strings.Builder,
+	raw     []string,
+	rawLen  int,
 	begun   bool,
 	broken  Option[string],
 }
 
 func NewScan() Scan {
-	Scan{at: value, lists: []bool{}, isKey: false, odd: "", escape: false, need: 0, half: false, word: strings.NewBuilder(), name: "", out: strings.NewBuilder(), pieces: []string{}, members: []Member{}, object: false, raw: strings.NewBuilder(), begun: false, broken: None}
+	Scan{at: value, lists: []bool{}, depth: 0, isKey: false, held: "", name: "", out: []byte{}, pieces: []string{}, members: []Member{}, object: false, raw: []string{}, rawLen: 0, begun: false, broken: None}
 }
 
-func plain(c byte) bool { c >= 32 && c < 127 && c != '"' && c != '\\' }
 func space(c byte) bool { c == ' ' || c == '\t' || c == '\n' || c == '\r' }
+
+let lowBits uint64 = 0x0101010101010101
+let highBits uint64 = 0x8080808080808080
+
+// eight is the eight bytes of s from i, the first in the lowest bits.
+func eight(s string, i int) uint64 {
+	uint64(s[i]) | uint64(s[i+1])<<uint64(8) | uint64(s[i+2])<<uint64(16) | uint64(s[i+3])<<uint64(24) | uint64(s[i+4])<<uint64(32) | uint64(s[i+5])<<uint64(40) | uint64(s[i+6])<<uint64(48) | uint64(s[i+7])<<uint64(56)
+}
+
+// classes has a 1 for each byte that a string cannot hold as it is. It is one literal:
+// a table put together from pieces is put together at every start.
+let classes = "\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01"
+
+// PlainEnd is the index at or after start of the first byte that a string cannot hold as
+// it is: a quote, a backslash, a control character, or one past ASCII. It reads eight
+// bytes at a time. Each mask is exact up to its first marked byte, which is all it needs.
+func PlainEnd(s string, start int) int {
+	let mut i = start
+	// Most runs are short: a look at a table costs less than a word for them.
+	let short = if start+24 < len(s) { start + 24 } else { len(s) }
+	let table = classes
+	for i < short && table[int(s[i])] == 0 { i = i + 1 }
+	if i < short { return i }
+	for i+8 <= len(s) {
+		let w = eight(s, i)
+		let quote = w ^ 0x2222222222222222
+		let slash = w ^ 0x5c5c5c5c5c5c5c5c
+		let marks = ((quote-lowBits)&^quote | (slash-lowBits)&^slash | (w-0x2020202020202020)&^w | w | (w + lowBits)) & highBits
+		if marks != 0 { return i + bits.TrailingZeros64(marks)/8 }
+		i = i + 8
+	}
+	for i < len(s) && s[i] >= 32 && s[i] < 127 && s[i] != '"' && s[i] != '\\' { i = i + 1 }
+	i
+}
 
 // recoded is the text of a string as json.Encode writes it, bytes that are no UTF-8
 // replaced as the original's decoder does.
@@ -66,225 +101,353 @@ func recoded(text string) string fails Malformed {
 	written[1 : len(written)-1]
 }
 
-func flush(s mut Scan) fails Malformed {
-	if s.odd == "" { return }
-	s.out.WriteString(try recoded(s.odd))
-	s.odd = ""
+func continues(c byte) bool { c >= 128 && c < 192 }
+
+// Wide is the length of the character past ASCII at i that json.Encode writes as it is,
+// or 0: U+2028 and U+2029 are escaped, and bytes that are no UTF-8 are replaced.
+func Wide(s string, i int) int {
+	let c = s[i]
+	if c < 194 || c > 244 { return 0 }
+	if c < 224 { return if i+1 < len(s) && continues(s[i+1]) { 2 } else { 0 } }
+	if i+2 >= len(s) || !continues(s[i+1]) || !continues(s[i+2]) { return 0 }
+	let next = s[i+1]
+	if c < 240 {
+		if (c == 224 && next < 160) || (c == 237 && next > 159) { return 0 }
+		return if c == 226 && next == 128 && (s[i+2] == 168 || s[i+2] == 169) { 0 } else { 3 }
+	}
+	if (c == 240 && next < 144) || (c == 244 && next > 143) { return 0 }
+	if i+3 < len(s) && continues(s[i+3]) { 4 } else { 0 }
 }
 
-// leads reports that the four hex digits at the end of text are the first half of a
-// surrogate pair, so the escape after it belongs to it.
-func leads(text string) bool {
-	let first = text[len(text)-4]
-	let second = text[len(text)-3]
-	(first == 'd' || first == 'D') && (second == '8' || second == '9' || second == 'a' || second == 'b' || second == 'A' || second == 'B')
+// hex is the number four hex digits spell, or -1.
+func hex(s string, from int) int {
+	let mut n = 0
+	for i in from..from+4 {
+		let c = int(s[i])
+		let digit = if c >= 48 && c <= 57 { c - 48 } else if c >= 97 && c <= 102 { c - 87 } else if c >= 65 && c <= 70 { c - 55 } else { return -1 }
+		n = n*16 + digit
+	}
+	n
 }
 
-// oddStep reads on in a string whose odd part is not empty.
-func oddStep(s mut Scan, part string, i int) int fails Malformed {
-	let c = part[i]
-	if s.escape {
-		if s.need != 0 || (s.half && c == '\\') {
-			s.odd = s.odd + part[i:i+1]
-			if s.need > 0 {
-				s.need = s.need - 1
-				if s.need == 0 { s.half = leads(s.odd) }
-			} else if s.need < 0 {
-				s.need = if c == 'u' { 4 } else { 0 }
-				s.half = false
-			} else {
-				s.need = -1
-			}
-			return i + 1
+// odd is a piece of a string that is not copied as it is: Size bytes of it, and what they
+// are written as. Size is 0 when the piece goes on past the end of the text.
+type odd { Size int, Text string }
+
+// leads reports that the escape at i is the first half of a surrogate pair, so the escape
+// after it belongs to it.
+func leads(s string, i int) bool {
+	let second = s[i+3]
+	(s[i+2] == 'd' || s[i+2] == 'D') && (second == '8' || second == '9' || second == 'a' || second == 'b' || second == 'A' || second == 'B')
+}
+
+// escape reads the escape at i, with those that belong to it.
+func escape(s string, i int) odd fails Malformed {
+	let cut = odd{Size: 0, Text: ""}
+	let mut end = i
+	for {
+		if end+1 >= len(s) { return cut }
+		if s[end+1] != 'u' {
+			end = end + 2
+			break
 		}
-		try flush(s)
-		return i
-	}
-	if c < 127 || (c >= 192 && len(s.odd) > 4096) {
-		try flush(s)
-		return i
-	}
-	let mut end = i + 1
-	for end < len(part) && part[end] >= 127 && part[end] < 192 { end = end + 1 }
-	s.odd = s.odd + part[i:end]
-	end
-}
-
-func cut(s mut Scan) {
-	s.pieces = s.pieces.Append(s.out.String())
-	s.out = strings.NewBuilder()
-}
-
-// ended closes a value: at the top it ends the text, one level down a member.
-func ended(s mut Scan) {
-	if len(s.lists) == 0 {
-		s.at = done
-		return
-	}
-	if len(s.lists) == 1 && s.object {
-		if s.out.Len() > 0 { cut(s) }
-		s.members = s.members.Append(Member{Key: s.name, Value: NewData(s.pieces)})
-		s.pieces = []string{}
-	}
-	s.at = after
-}
-
-func open(s mut Scan, list bool) fails Malformed {
-	if len(s.lists) >= MaxNesting { return Malformed{Reason: "nested deeper than \(MaxNesting) levels"} }
-	if len(s.lists) == 0 { s.object = !list }
-	s.lists = s.lists.Append(list)
-	if len(s.lists) > 1 || list { s.out.WriteByte(if list { '[' } else { '{' }) }
-	s.at = first
-}
-
-func close(s mut Scan, list bool) fails Malformed {
-	if len(s.lists) == 0 || s.lists[len(s.lists)-1] != list { return Malformed{Reason: "a bracket closes nothing"} }
-	if len(s.lists) > 1 || list { s.out.WriteByte(if list { ']' } else { '}' }) }
-	s.lists = s.lists[:len(s.lists)-1]
-	ended(s)
-}
-
-// wordEnded checks a number, true, false or null.
-func wordEnded(s mut Scan) fails Malformed {
-	let text = s.word.String()
-	s.word = strings.NewBuilder()
-	if text != "true" && text != "false" && text != "null" {
-		let _ = json.ParseNum(text) catch {
-		case _:
-			return Malformed{Reason: "invalid value"}
+		if end+6 > len(s) { return cut }
+		let half = leads(s, end)
+		if !half && end == i {
+			let n = hex(s, i+2)
+			if n >= 160 && (n < 56320 || n > 57343) && n != 8232 && n != 8233 { return odd{Size: 6, Text: utf8.RuneText(rune(n))} }
 		}
+		end = end + 6
+		if !half { break }
+		if end == len(s) { return cut }
+		if s[end] != '\\' { break }
 	}
-	s.out.WriteString(text)
-	ended(s)
+	let text = recoded(s[i:end]) catch {
+	case Malformed as e:
+		// The original's reader finds the end of the text first.
+		if end < len(s) { return e }
+		return cut
+	}
+	odd{Size: end - i, Text: text}
 }
 
-func quoteEnded(s mut Scan) fails Malformed {
-	try flush(s)
-	if !s.isKey {
-		s.out.WriteByte('"')
-		ended(s)
-		return
+// pastASCII reads the bytes past ASCII at i. A character the end of the text may cut is
+// left for the next part, unless this is the last.
+func pastASCII(s string, i int, last bool) odd fails Malformed {
+	let mut end = i
+	for end < len(s) && s[end] >= 127 { end = end + 1 }
+	if end == len(s) && !last {
+		let mut lead = end - 1
+		for lead > i && lead > end-4 && s[lead] < 192 { lead = lead - 1 }
+		if s[lead] >= 192 { end = lead }
 	}
-	if len(s.lists) == 1 {
-		s.name = s.out.String()
-		s.out = strings.NewBuilder()
-	} else {
-		s.out.WriteByte('"')
-	}
-	s.at = colon
+	if end == i { return odd{Size: 0, Text: ""} }
+	odd{Size: end - i, Text: try recoded(s[i:end])}
 }
 
-func beginString(s mut Scan, isKey bool) {
-	s.isKey = isKey
-	s.at = inString
-	if !isKey || len(s.lists) > 1 { s.out.WriteByte('"') }
+// spells reports that s is word from from to end.
+func spells(s string, from int, end int, word string) bool {
+	if end-from != len(word) { return false }
+	for i in 0..len(word) { if s[from+i] != word[i] { return false } }
+	true
 }
 
-// step reads the byte at i of part, or a run of plain text from it, and gives the
-// next index.
-func step(s mut Scan, part string, i int) int fails Malformed {
-	let c = part[i]
-	match s.at {
-	case inString:
-		if s.odd != "" { return try oddStep(s, part, i) }
-		if c == '"' {
-			try quoteEnded(s)
-			return i + 1
-		}
-		if c < 32 { return Malformed{Reason: "a control character in a string"} }
-		if !plain(c) {
-			s.odd = part[i : i+1]
-			s.escape = c == '\\'
-			s.need = if s.escape { -1 } else { 0 }
-			s.half = false
-			return i + 1
-		}
-		let mut end = i + 1
-		for end < len(part) && plain(part[end]) { end = end + 1 }
-		s.out.WriteString(part[i:end])
-		if s.out.Len() >= pieceBytes && !(s.isKey && len(s.lists) == 1) { cut(s) }
-		return end
-	case inWord:
-		if c == ',' || c == ']' || c == '}' || space(c) {
-			try wordEnded(s)
-			return i
-		}
-		s.word.WriteByte(c)
-		return i + 1
+// checkWord checks a number, true, false or null.
+func checkWord(s string, from int, end int) fails Malformed {
+	let c = s[from]
+	if c >= '1' && c <= '9' {
+		let mut i = from + 1
+		for i < end && s[i] >= '0' && s[i] <= '9' { i = i + 1 }
+		if i == end { return }
+	}
+	// These are most of the words of an answer, and a slice of the text is an allocation.
+	if (c == '0' && end == from+1) || spells(s, from, end, "null") || spells(s, from, end, "true") || spells(s, from, end, "false") { return }
+	let _ = json.ParseNum(s[from:end]) catch {
 	case _:
-	}
-	if space(c) { return i + 1 }
-	try mark(s, c)
-	i + 1
-}
-
-// mark reads a byte between two values: a bracket, a comma, a colon, or the first
-// byte of a value or a key.
-func mark(s mut Scan, c byte) fails Malformed {
-	let unexpected = Malformed{Reason: "an unexpected character"}
-	match s.at {
-	case value, first:
-		if s.at == first {
-			if c == ']' || c == '}' {
-				try close(s, c == ']')
-				return
-			}
-			if !s.lists[len(s.lists)-1] {
-				if c != '"' { return unexpected }
-				beginString(s, true)
-				return
-			}
-		}
-		if c == '[' || c == '{' {
-			try open(s, c == '[')
-		} else if c == '"' {
-			beginString(s, false)
-		} else {
-			if c == ',' || c == ':' || c == ']' || c == '}' { return unexpected }
-			s.word.WriteByte(c)
-			s.at = inWord
-		}
-	case key:
-		if c != '"' { return unexpected }
-		beginString(s, true)
-	case colon:
-		if c != ':' { return unexpected }
-		if len(s.lists) > 1 { s.out.WriteByte(':') }
-		s.at = value
-	case after:
-		if c != ',' {
-			if c != ']' && c != '}' { return unexpected }
-			try close(s, c == ']')
-			return
-		}
-		if len(s.lists) > 1 || !s.object { s.out.WriteByte(',') }
-		s.at = if s.lists[len(s.lists)-1] { value } else { key }
-	case done:
-		return Malformed{Reason: "text after the value"}
-	case inString, inWord:
+		return Malformed{Reason: "invalid value"}
 	}
 }
 
-func readPart(s mut Scan, part string) fails Malformed {
+// readPart reads part, which is the last of the text or not. What is copied as it is
+// stays one run, from from, until something is left out or written otherwise: then to is
+// the run's end, and extra what is written instead of the bytes up to i. All of the
+// state is in local names until the part ends, because this loop is the whole cost of a large answer.
+func readPart(s mut Scan, part string, last bool) fails Malformed {
+	let n = len(part)
+	let mut at = s.at
+	let mut lists = s.lists
+	let mut depth = s.depth
+	let mut isKey = s.isKey
+	let mut object = s.object
+	let mut out = s.out
+	let mut pieces = s.pieces
+	// Only the local names hold them now, so what is added is added in place.
+	s.lists = []bool{}
+	s.out = []byte{}
+	s.pieces = []string{}
 	let mut i = 0
-	for i < len(part) {
-		i = try step(s, part, i)
-		if s.out.Len() >= pieceBytes && s.at != colon && s.at != inString { cut(s) }
+	let mut from = 0
+	let mut to = -1
+	let mut extra = ""
+	let mut ended = false
+	let mut held = -1
+	for i < n {
+		if at == inString {
+			i = PlainEnd(part, i)
+			if i == n { break }
+			let c = part[i]
+			if c == '"' {
+				i = i + 1
+				if !isKey {
+					ended = true
+				} else if depth > 1 && i+1 < n && part[i] == ':' && part[i+1] == '"' {
+					// A string's member, without white space: most of an answer.
+					isKey = false
+					i = i + 2
+					continue
+				} else {
+					at = colon
+					if depth == 1 { to = i - 1 }
+				}
+			} else if c == '\\' {
+				let next = if i+1 < n { part[i+1] } else { 0 }
+				if next == '"' || next == '\\' || next == 'n' || next == 't' || next == 'r' {
+					i = i + 2
+					continue
+				}
+				let read = try escape(part, i)
+				if read.Size == 0 {
+					if last { return Malformed{Reason: "unexpected end of the text"} }
+					held = i
+					break
+				}
+				to = i
+				extra = read.Text
+				i = i + read.Size
+			} else if c < 32 {
+				return Malformed{Reason: "a control character in a string"}
+			} else {
+				let size = Wide(part, i)
+				if size > 0 {
+					i = i + size
+					continue
+				}
+				let read = try pastASCII(part, i, last)
+				if read.Size == 0 {
+					held = i
+					break
+				}
+				to = i
+				extra = read.Text
+				i = i + read.Size
+			}
+		} else {
+			let c = part[i]
+			if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+				to = i
+				i = i + 1
+				for i < n && space(part[i]) { i = i + 1 }
+			} else {
+				match at {
+				case value, first:
+					if at == first && (c == ']' || c == '}') {
+						if lists[depth-1] != (c == ']') { return Malformed{Reason: "a bracket closes nothing"} }
+						if depth == 1 && object { to = i }
+						depth = depth - 1
+						i = i + 1
+						ended = true
+					} else if at == first && !lists[depth-1] {
+						if c != '"' { return Malformed{Reason: "an unexpected character"} }
+						isKey = true
+						at = inString
+						i = i + 1
+						if depth == 1 { from = i }
+					} else if c == '"' {
+						isKey = false
+						at = inString
+						i = i + 1
+					} else if c == '{' || c == '[' {
+						if depth >= MaxNesting { return Malformed{Reason: "nested deeper than \(MaxNesting) levels"} }
+						let list = c == '['
+						if depth == 0 { object = !list }
+						if depth < len(lists) { lists[depth] = list } else { lists = lists.Append(list) }
+						depth = depth + 1
+						at = first
+						i = i + 1
+						if depth == 1 && object { from = i }
+					} else if c == ',' || c == ':' || c == ']' || c == '}' {
+						return Malformed{Reason: "an unexpected character"}
+					} else {
+						let mut end = i + 1
+						for end < n && part[end] != ',' && part[end] != ']' && part[end] != '}' && !space(part[end]) { end = end + 1 }
+						if end == n && !last {
+							held = i
+							break
+						}
+						try checkWord(part, i, end)
+						i = end
+						ended = true
+					}
+				case key:
+					if c != '"' { return Malformed{Reason: "an unexpected character"} }
+					isKey = true
+					at = inString
+					i = i + 1
+					if depth == 1 { from = i }
+				case colon:
+					if c != ':' { return Malformed{Reason: "an unexpected character"} }
+					at = value
+					i = i + 1
+					if depth == 1 { from = i }
+				case after:
+					if c == ']' || c == '}' {
+						if lists[depth-1] != (c == ']') { return Malformed{Reason: "a bracket closes nothing"} }
+						if depth == 1 && object { to = i }
+						depth = depth - 1
+						i = i + 1
+						ended = true
+					} else {
+						if c != ',' { return Malformed{Reason: "an unexpected character"} }
+						i = i + 1
+						at = if lists[depth-1] { value } else { key }
+						if depth == 1 && object { from = i }
+					}
+				case done:
+					return Malformed{Reason: "text after the value"}
+				case inString:
+				}
+			}
+		}
+		let member = ended && depth == 1 && object
+		if to < 0 {
+			if !member {
+				if !ended { continue }
+				ended = false
+				if depth == 0 {
+					at = done
+				} else if i+1 < n && part[i] == ',' && part[i+1] == '"' && !lists[depth-1] {
+					isKey = true
+					at = inString
+					i = i + 2
+				} else {
+					at = after
+				}
+				continue
+			}
+			at = after
+			to = i
+		} else if ended {
+			at = done
+		}
+		if to-from >= runBytes {
+			if len(out) > 0 {
+				pieces = pieces.Append(strings.FromBytes(out))
+				out = []byte{}
+			}
+			pieces = pieces.Append(part[from:to])
+		} else if to > from {
+			out = out.AppendString(part[from:to])
+		}
+		if extra != "" {
+			out = out.AppendString(extra)
+			extra = ""
+		}
+		if member {
+			if len(out) > 0 { pieces = pieces.Append(strings.FromBytes(out)) }
+			s.members = s.members.Append(Member{Key: s.name, Value: NewData(pieces)})
+			s.name = ""
+			pieces = []string{}
+			out = []byte{}
+		} else if at == colon && depth == 1 {
+			for piece in pieces { s.name = s.name + piece }
+			s.name = s.name + strings.FromBytes(out)
+			pieces = []string{}
+			out = []byte{}
+		}
+		from = i
+		to = -1
+		ended = false
 	}
+	let end = if held < 0 { n } else { held }
+	if end-from >= runBytes {
+		if len(out) > 0 {
+			pieces = pieces.Append(strings.FromBytes(out))
+			out = []byte{}
+		}
+		pieces = pieces.Append(part[from:end])
+	} else if end > from {
+		out = out.AppendString(part[from:end])
+	}
+	if len(out) >= pieceBytes {
+		pieces = pieces.Append(strings.FromBytes(out))
+		out = []byte{}
+	}
+	s.held = if held < 0 { "" } else { part[held:] }
+	s.at = at
+	s.lists = lists
+	s.depth = depth
+	s.isKey = isKey
+	s.object = object
+	s.out = out
+	s.pieces = pieces
 }
 
 // Read takes the next part of the text.
 func Read(s mut Scan, part string) {
-	if s.raw.Len() < rawBytes { s.raw.WriteString(part[:if len(part) < rawBytes { len(part) } else { rawBytes }]) }
+	if s.rawLen < rawBytes {
+		let kept = if len(part) < rawBytes { part } else { part[:rawBytes] }
+		s.raw = s.raw.Append(kept)
+		s.rawLen = s.rawLen + len(kept)
+	}
 	if s.broken != None { return }
-	let mut from = 0
+	let mut text = part
 	if !s.begun && part != "" {
 		s.begun = true
 		// The original's reader drops one byte order mark. It is one part: a
 		// network never cuts the first three bytes from the rest.
-		if strings.HasPrefix(part, "\ufeff") { from = 3 }
+		if strings.HasPrefix(part, "\ufeff") { text = part[3:] }
 	}
-	readPart(s, part[from:]) catch {
+	readPart(s, if s.held == "" { text } else { s.held + text }, false) catch {
 	case Malformed as e:
 		s.broken = Some[string]{Value: e.Reason}
 	}
@@ -297,14 +460,14 @@ func End(s mut Scan) Answer fails Malformed {
 		return Malformed{Reason: reason.Value}
 	case None:
 	}
-	if s.at == inWord { try wordEnded(s) }
+	if s.held != "" { try readPart(s, s.held, true) }
 	if s.at != done { return Malformed{Reason: "unexpected end of the text"} }
 	if s.object { return Answer{members: s.members, bare: []string{}, came: true} }
-	if s.out.Len() > 0 { cut(s) }
+	if len(s.out) > 0 { s.pieces = s.pieces.Append(strings.FromBytes(s.out)) }
 	let whole = NewData(s.pieces)
 	// The original takes a bare string as the answer's error text.
 	Answer{members: if strings.HasPrefix(First(whole), "\"") { []Member{Member{Key: "error", Value: whole}} } else { []Member{} }, bare: Pieces(whole), came: true}
 }
 
 // Raw is the text as it came, up to 1 MiB.
-func Raw(s Scan) string { ecma.Text(strings.TrimPrefix(s.raw.String(), "\ufeff")) }
+func Raw(s Scan) string { ecma.Text(strings.TrimPrefix(strings.Join(s.raw, ""), "\ufeff")) }

@@ -1,0 +1,16 @@
+// Native: a million calls of a function that adds one to a field of a record that also
+// holds a string. "plain" adds to a local name in the loop instead.
+import io
+import os
+
+type cursor { At int, Text string }
+
+func step(c mut cursor) { c.At = c.At + 1 }
+
+func main() needs os.Ambient {
+	let args = os.NewHost().Args()
+	let mut c = cursor{At: 0, Text: args[0]}
+	let mut n = 0
+	if args[0] == "plain" { for _ in 0..1000000 { n = n + 1 } } else { for _ in 0..1000000 { step(&c) } }
+	io.NewHost().Println("\(c.At + n)")
+}

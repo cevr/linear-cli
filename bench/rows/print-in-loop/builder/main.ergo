@@ -1,0 +1,14 @@
+import io
+import strings
+
+func main() needs Ambient {
+	let out = io.NewHost()
+	let mut b = strings.NewBuilder()
+	b.Grow(200 * 52)
+	for i in 0..200 {
+		b.WriteString("  ENG-")
+		b.WriteString("\(i)")
+		b.WriteString("  In Progress  Sample issue title for row\n")
+	}
+	out.Print(b.String())
+}

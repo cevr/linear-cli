@@ -1,0 +1,14 @@
+import io
+import strings
+
+func trunc(s string, width int) string {
+	if len(s) <= width { return s }
+	s[:width-1] + "…"
+}
+
+func main() needs Ambient {
+	let s = strings.Repeat("abcdef", 15)
+	let mut total = 0
+	for _ in 0..500 { total = total + len(trunc(s, 50)) }
+	if total == 0 { io.NewHost().Println("0") }
+}

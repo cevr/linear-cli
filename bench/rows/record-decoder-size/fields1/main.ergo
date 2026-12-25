@@ -1,0 +1,15 @@
+// Native: the size of a program that decodes a record of 1 nullable record field.
+import io
+import json
+import os
+
+type one { A string, B string }
+type row { F0 json.Nullable[one] }
+
+func main() needs os.Ambient {
+	let r = json.Decode(json.Codec[row]{MaxBytes: 0, MaxDepth: 0}, os.NewHost().Args()[0]) catch {
+	case _:
+		return
+	}
+	if r.F0 == json.Null { io.NewHost().Println("null") }
+}

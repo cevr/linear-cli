@@ -6,8 +6,8 @@ import fs
 import slices
 import strings
 
-// names are the files in their order: the first to set a variable wins.
-func names(env Map[string, string]) []string {
+// endings are those of the files after .env, in their order: the first to set a variable wins.
+func endings(env Map[string, string]) []string {
 	let asked = match env.Get("BUN_ENV") {
 	case Some[string] as b:
 		b.Value
@@ -15,17 +15,18 @@ func names(env Map[string, string]) []string {
 		env.Get("NODE_ENV").GetOr("")
 	}
 	let mode = if asked == "production" || asked == "test" { asked } else { "development" }
-	let mut files = []string{".env." + mode + ".local"}
-	if mode != "test" { files = files.Append(".env.local") }
-	files.Append(".env." + mode).Append(".env")
+	let mut files = []string{"." + mode + ".local"}
+	if mode != "test" { files = files.Append(".local") }
+	files.Append("." + mode).Append("")
 }
 
 // Environ is env with the variables the .env files of dir add. A variable of env stays
 // as it is, an empty one too. A file that cannot be read adds nothing.
 func Environ(disk fs.Files, dir string, env Map[string, string]) Map[string, string] {
 	let mut all = env
-	for name in names(env) {
-		let text = disk.ReadFile(filepath.Join([]string{dir, name})) catch {
+	let base = filepath.Join([]string{dir, ".env"})
+	for ending in endings(env) {
+		let text = disk.ReadFile(base + ending) catch {
 		case fs.NotFound, fs.Denied, fs.Failed:
 			continue
 		}

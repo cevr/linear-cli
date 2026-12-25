@@ -17,6 +17,14 @@ func New(net http.Remote, origin string, prefix string, credentials credential.C
 	Remote{net: net, origin: origin, prefix: prefix, credentials: credentials, clock: clock, patience: patience}
 }
 
+// Unused satisfies linear.Uploads for commands that never download files, avoiding
+// allocating a second HTTP transport on startup.
+type Unused {} implements linear.Uploads
+
+func Download(_ Unused, _ linear.UploadURL) linear.Downloaded fails linear.ApiError | linear.AuthError | credential.NoToken | credential.ConfigError {
+	linear.ApiError{Message: "uploads not configured for this command"}
+}
+
 func header(fields []http.Field, name string) Option[string] {
 	for f in fields { if strings.EqualFold(f.Name, name) { return Some[string]{Value: f.Value} } }
 	None

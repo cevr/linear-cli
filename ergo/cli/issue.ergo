@@ -2,6 +2,7 @@ import fs
 import io
 import json
 import linearport/commandline
+import linearport/compactjson
 import linearport/credential
 import linearport/files
 import linearport/linear
@@ -10,6 +11,7 @@ import prompt
 import strings
 import tasks
 import term
+import utf8
 
 let stateFlag = commandline.Flag{Name: "state", Alias: "s", Kind: commandline.Word, About: "Filter by state type (started, unstarted, backlog, etc.)", Required: false}
 let limitFlag = commandline.Flag{Name: "limit", Alias: "n", Kind: commandline.Whole, About: "Number of issues to show", Required: false}
@@ -79,7 +81,7 @@ func issueRead(command string, v commandline.Values) fails os.Exit | linear.Inva
 			return
 		}
 		if commandline.Enabled(v, asJson) {
-			io.Stdout.Println(json.Encode(json.Codec[[]IssueFile]{MaxBytes: 0, MaxDepth: 0}, listed))
+			io.Stdout.Println(compactjson.Encode(listed))
 			return
 		}
 		if len(listed) == 0 {
@@ -106,7 +108,7 @@ func issueRead(command string, v commandline.Values) fails os.Exit | linear.Inva
 	if commandline.Enabled(v, asJson) {
 		let mut rows = []WireDetails{}
 		for d in details { rows = rows.Append(wireDetails(d)) }
-		io.Stdout.Print(json.Encode(json.Codec[[]WireDetails]{MaxBytes: 0, MaxDepth: 0}, rows))
+		io.Stdout.Print(compactjson.Encode(rows))
 		io.Stdout.Println("")
 		return
 	}
@@ -141,14 +143,16 @@ func issueList(v commandline.Values) fails linear.InvalidInput | linear.ApiError
 	if commandline.Enabled(v, asJson) {
 		let mut rows = []WireSummary{}
 		for d in displayed { rows = rows.Append(WireSummary{Id: d.Id, Identifier: d.Identifier, Title: d.Title, Url: d.Url, BranchName: d.BranchName, Priority: d.Priority, State: wireOption(d.State)}) }
-		io.Stdout.Println(json.Encode(json.Codec[[]WireSummary]{MaxBytes: 0, MaxDepth: 0}, rows))
+		io.Stdout.Println(compactjson.Encode(rows))
 		return
 	}
 	if len(issues) == 0 {
 		io.Stdout.Println("No issues found.")
 		return
 	}
-	io.Stdout.Println("\nYour Issues:\n")
+	let mut out = strings.NewBuilder()
+	out.Grow(24 + len(displayed)*96)
+	out.WriteString("\nYour Issues:\n\n")
 	for d in displayed {
 		let stateName = match d.State {
 		case None:
@@ -157,32 +161,81 @@ func issueList(v commandline.Values) fails linear.InvalidInput | linear.ApiError
 			s.Value.Name
 		}
 		let icon = if d.Priority.Value == 1 { "⬆" } else { if d.Priority.Value == 2 { "↑" } else { if d.Priority.Value == 3 { "─" } else { if d.Priority.Value == 4 { "↓" } else { "○" } } } }
-		io.Stdout.Println("  " + icon + " " + pad(d.Identifier, 10) + " " + pad(stateName, 12) + " " + truncate(d.Title, 50))
+		out.WriteString("  ")
+		out.WriteString(icon)
+		out.WriteByte(' ')
+		writePadded(&out, d.Identifier, 10)
+		out.WriteByte(' ')
+		writePadded(&out, stateName, 12)
+		out.WriteByte(' ')
+		writeTruncated(&out, d.Title, 50)
+		out.WriteByte('\n')
 	}
-	if len(issues) > limit { io.Stdout.Println("\n  ... and \(len(issues) - limit) more") }
-	io.Stdout.Println("")
+	if len(issues) > limit { out.WriteString("\n  ... and \(len(issues) - limit) more\n") }
+	out.WriteByte('\n')
+	io.Stdout.Print(out.String())
 }
 
+// blanks is as long as the widest column is wide.
+let blanks = "            "
+
 func units(s string) int {
-	let mut n = 0
-	for c in s { n = n + if c > 65535 { 2 } else { 1 } }
-	n
+	let n = len(s)
+	let mut i = 0
+	for i < n && s[i] < 128 { i = i + 1 }
+	if i == n { return n }
+	let mut count = i
+	for c in s[i:] { count = count + if c > 65535 { 2 } else { 1 } }
+	count
 }
-func pad(s string, width int) string { s + strings.Repeat(" ", if units(s) < width { width - units(s) } else { 0 }) }
+
+func writePadded(out mut strings.Builder, s string, width int) {
+	out.WriteString(s)
+	let u = units(s)
+	if u < width { out.WriteString(blanks[:width-u]) }
+}
+
 func truncate(s string, width int) string {
-	if units(s) <= width { return s }
-	let mut text = ""
-	let mut used = 0
-	for c in strings.Split(s, "") {
-		let n = if len(c) > 3 { 2 } else { 1 }
-		if used+n > width-1 {
-			if used < width-1 { text = text + "�" }
-			break
-		}
-		text = text + c
-		used = used + n
+	if len(s) <= width { return s }
+	let mut out = strings.NewBuilder()
+	writeTruncated(&out, s, width)
+	out.String()
+}
+
+func writeTruncated(out mut strings.Builder, s string, width int) {
+	let n = len(s)
+	if n <= width {
+		out.WriteString(s)
+		return
 	}
-	text + "…"
+	let mut i = 0
+	let mut used = 0
+	let mut cutAt = -1
+	let mut splitHalf = false
+	for i < n {
+		let c = s[i]
+		let mut step = 1
+		let mut w = 1
+		if c >= 128 {
+			let d = utf8.DecodeRuneInString(s[i:])
+			step = d.Size
+			w = if d.Rune > 65535 { 2 } else { 1 }
+		}
+		if cutAt < 0 && used+w > width-1 {
+			cutAt = i
+			splitHalf = used < width-1
+		}
+		used = used + w
+		i = i + step
+		if used > width { break }
+	}
+	if used <= width {
+		out.WriteString(s)
+		return
+	}
+	out.WriteString(s[:cutAt])
+	if splitHalf { out.WriteString("\ufffd") }
+	out.WriteString("…")
 }
 
 func renderDetails(d linear.Details) needs io.Stdout {

@@ -1,0 +1,15 @@
+import http
+import io
+import os
+
+func main() needs Ambient {
+	let args = os.NewHost().Args()
+	if len(args) == 0 {
+		io.NewHost().Println("v1")
+		return
+	}
+	let _ = http.NewClient("https://example.invalid", http.Limits{MaxBodyBytes: 1024, MaxHeaderBytes: 1024, IdleTimeout: 1s, ReadHeaderTimeout: 1s, ReadBodyTimeout: 1s}, []http.Credential{}) catch {
+	case _:
+		return
+	}
+}

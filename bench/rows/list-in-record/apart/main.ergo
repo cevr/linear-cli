@@ -1,0 +1,19 @@
+import io
+
+type Tok { Kind string, Text string }
+type Step { tok Tok, at int }
+
+func take(tokens []Tok, at int) Step { Step{tok: tokens[at], at: at + 1} }
+
+func main() needs Ambient {
+	let mut toks = []Tok{}
+	for _ in 0..2000 { toks = toks.Append(Tok{Kind: "name", Text: "field"}) }
+	let mut at = 0
+	let mut total = 0
+	for at < len(toks) {
+		let step = take(toks, at)
+		total = total + len(step.tok.Text)
+		at = step.at
+	}
+	if total == 0 { io.NewHost().Println("0") }
+}

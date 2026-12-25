@@ -1,0 +1,15 @@
+import io
+import json
+import strings
+
+type Row { A string, B string, C string, D string, E string, F string, G string }
+
+func main() needs Ambient {
+	let row = `{"a":"1","b":"2","c":"3","d":"4","e":"5","f":"6","g":"7"}`
+	let payload = "[" + strings.Repeat(row+",", 49) + row + "]"
+	let rows = json.Decode(json.Codec[[]Row]{MaxBytes: 0, MaxDepth: 0}, payload) catch {
+	case _:
+		return
+	}
+	if len(rows) == 0 { io.NewHost().Println("0") }
+}
