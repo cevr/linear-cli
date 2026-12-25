@@ -5,51 +5,51 @@ import strings
 // This file says which changes a mutation asks for, as the server collects them: by
 // aliases, fragments, and @skip and @include under the variables that are sent.
 
-type Fragment { Name string, At Parser }
+type Fragment { Name string, At int }
 
 // operation is one mutation of a document: At is its selection, Defaults the values its
 // boolean variables have when none is sent.
-type operation { At Parser, Defaults Map[string, bool] }
+type operation { At int, Defaults Map[string, bool] }
 
-type view { variables json.Value, defaults Map[string, bool], fragments []Fragment }
+type view { tokens []Token, variables json.Value, defaults Map[string, bool], fragments []Fragment }
 
 // node is one field of a selection: Key is its name in the answer. Opens are the
 // selections of its payload.
-type node { Key string, Name string, Opens []Parser }
+type node { Key string, Name string, Opens []int }
 
-// past is the place after the bracket that closes the one at p.
-func past(p Parser) Parser {
+// past is the place after the bracket that closes the one at at.
+func past(tokens []Token, at int) int {
 	let mut depth = 0
-	let mut next = p
+	let mut next = at
 	for {
-		let said = peek(next).Text
-		next = bump(next)
+		let said = tokens[next].Text
+		next = next + 1
 		if said == "(" || said == "{" || said == "[" { depth = depth + 1 }
 		if said == ")" || said == "}" || said == "]" { depth = depth - 1 }
-		if depth == 0 || peek(next).Kind == "end" { return next }
+		if depth == 0 || tokens[next].Kind == "end" { return next }
 	}
 }
 
-// defaults reads the variable definitions at p.
-func defaults(p Parser) Map[string, bool] {
+// defaults reads the variable definitions at at.
+func defaults(tokens []Token, at int) Map[string, bool] {
 	let mut found = Map[string, bool]{}
-	if peek(p).Text != "(" { return found }
-	let end = past(p).at
+	if tokens[at].Text != "(" { return found }
+	let end = past(tokens, at)
 	let mut name = ""
-	let mut next = bump(p)
-	for next.at < end {
-		let said = peek(next).Text
-		next = bump(next)
-		if said == "$" { name = peek(next).Text }
-		if said == "=" && (peek(next).Text == "true" || peek(next).Text == "false") { found[name] = peek(next).Text == "true" }
+	let mut next = at + 1
+	for next < end {
+		let said = tokens[next].Text
+		next = next + 1
+		if said == "$" { name = tokens[next].Text }
+		if said == "=" && (tokens[next].Text == "true" || tokens[next].Text == "false") { found[name] = tokens[next].Text == "true" }
 	}
 	found
 }
 
-// condition is the boolean at p, or None when it is not one: the server refuses that.
-func condition(v view, p Parser) Option[bool] {
-	if peek(p).Text != "$" { return if peek(p).Text == "true" || peek(p).Text == "false" { Some[bool]{Value: peek(p).Text == "true"} } else { None } }
-	let name = peek(bump(p)).Text
+// condition is the boolean at at, or None when it is not one: the server refuses that.
+func condition(v view, at int) Option[bool] {
+	if v.tokens[at].Text != "$" { return if v.tokens[at].Text == "true" || v.tokens[at].Text == "false" { Some[bool]{Value: v.tokens[at].Text == "true"} } else { None } }
+	let name = v.tokens[at+1].Text
 	match v.variables {
 	case json.Object as sent:
 		let mut found Option[json.Value] = None
@@ -69,24 +69,24 @@ func condition(v view, p Parser) Option[bool] {
 	v.defaults.Get(name)
 }
 
-type directed { Skipped bool, Next Parser }
+type directed { Skipped bool, Next int }
 
-// directedBy reads the directives at p.
-func directedBy(v view, p Parser) directed {
+// directedBy reads the directives at at.
+func directedBy(v view, at int) directed {
 	let mut skipped = false
-	let mut next = p
-	for peek(next).Text == "@" {
-		let name = peek(bump(next)).Text
-		next = bump(bump(next))
-		if peek(next).Text != "(" { continue }
+	let mut next = at
+	for v.tokens[next].Text == "@" {
+		let name = v.tokens[next+1].Text
+		next = next + 2
+		if v.tokens[next].Text != "(" { continue }
 		if name == "skip" || name == "include" {
-			match condition(v, bump(bump(bump(next)))) {
+			match condition(v, next+3) {
 			case Some[bool] as yes:
 				if yes.Value == (name == "skip") { skipped = true }
 			case None:
 			}
 		}
-		next = past(next)
+		next = past(v.tokens, next)
 	}
 	directed{Skipped: skipped, Next: next}
 }
@@ -94,39 +94,39 @@ func directedBy(v view, p Parser) directed {
 // gathered is what collect found so far, and the named fragments it has been in.
 type gathered { Nodes []node, Visited []string }
 
-// collect adds the fields of the selection at p to found, those of one key as one.
-func collect(v view, p Parser, so mut gathered) {
-	let mut next = bump(p)
-	for peek(next).Text != "}" {
-		if peek(next).Text == "..." {
-			next = bump(next)
-			let name = if peek(next).Kind == "name" && peek(next).Text != "on" { peek(next).Text } else { "" }
-			if name != "" { next = bump(next) } else if peek(next).Text == "on" { next = bump(bump(next)) }
+// collect adds the fields of the selection at at to found, those of one key as one.
+func collect(v view, at int, so mut gathered) {
+	let mut next = at + 1
+	for v.tokens[next].Text != "}" {
+		if v.tokens[next].Text == "..." {
+			next = next + 1
+			let name = if v.tokens[next].Kind == "name" && v.tokens[next].Text != "on" { v.tokens[next].Text } else { "" }
+			if name != "" { next = next + 1 } else if v.tokens[next].Text == "on" { next = next + 2 }
 			let by = directedBy(v, next)
 			next = by.Next
 			if name == "" {
 				if !by.Skipped { collect(v, next, so) }
-				next = past(next)
+				next = past(v.tokens, next)
 			} else if !by.Skipped && !slices.Contains(so.Visited, name) {
 				so.Visited = so.Visited.Append(name)
 				for f in v.fragments { if f.Name == name { collect(v, f.At, so) } }
 			}
 			continue
 		}
-		let key = peek(next).Text
+		let key = v.tokens[next].Text
 		let mut name = key
-		next = bump(next)
-		if peek(next).Text == ":" {
-			name = peek(bump(next)).Text
-			next = bump(bump(next))
+		next = next + 1
+		if v.tokens[next].Text == ":" {
+			name = v.tokens[next+1].Text
+			next = next + 2
 		}
-		if peek(next).Text == "(" { next = past(next) }
+		if v.tokens[next].Text == "(" { next = past(v.tokens, next) }
 		let by = directedBy(v, next)
 		next = by.Next
-		let mut opens = []Parser{}
-		if peek(next).Text == "{" {
+		let mut opens = []int{}
+		if v.tokens[next].Text == "{" {
 			opens = opens.Append(next)
-			next = past(next)
+			next = past(v.tokens, next)
 		}
 		if by.Skipped { continue }
 		let mut known = false
@@ -149,7 +149,7 @@ func Fields(m Mutation, variables json.Value) []Field {
 	case written as w:
 		let mut fields = []Field{}
 		for o in w.Operations {
-			let v = view{variables: variables, defaults: o.Defaults, fragments: w.Fragments}
+			let v = view{tokens: w.Tokens, variables: variables, defaults: o.Defaults, fragments: w.Fragments}
 			let mut roots = gathered{Nodes: []node{}, Visited: []string{}}
 			collect(v, o.At, &roots)
 			for r in roots.Nodes {

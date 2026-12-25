@@ -6,7 +6,6 @@ import strings
 
 type InvalidDocument { Message string }
 type Token { Kind string, Text string }
-type Parser { tokens []Token, at int }
 
 // Document is what a request may hold. A Query holds no mutation, so whoever takes
 // one cannot send a change; a Mutation can only be sent by exchange.Change, which
@@ -14,7 +13,7 @@ type Parser { tokens []Token, at int }
 type Document = Query | Mutation
 type Query { text string }
 type Mutation { text string, asks asks }
-type asks = known{Fields []Field} | written{Operations []operation, Fragments []Fragment}
+type asks = known{Fields []Field} | written{Tokens []Token, Operations []operation, Fragments []Fragment}
 
 // Field is one change a mutation asks for: Key is its name in the answer. Success are
 // the names under which it asks for "success"; none when it does not ask.
@@ -176,139 +175,137 @@ func lex(text string) []Token fails InvalidDocument {
 	}
 	tokens.Append(Token{Kind: "end", Text: ""})
 }
+func expect(tokens []Token, at int, text string) int fails InvalidDocument {
+	if tokens[at].Text != text { return InvalidDocument{Message: "expected " + text + ", got " + tokens[at].Text} }
+	at + 1
+}
+func name(tokens []Token, at int) int fails InvalidDocument {
+	if tokens[at].Kind != "name" { return InvalidDocument{Message: "expected a name"} }
+	at + 1
+}
 
-func peek(p Parser) Token  { p.tokens[p.at] }
-func bump(p Parser) Parser { Parser{..p, at: p.at + 1} }
-func expect(p Parser, text string) Parser fails InvalidDocument {
-	if peek(p).Text != text { return InvalidDocument{Message: "expected " + text + ", got " + peek(p).Text} }
-	bump(p)
-}
-func name(p Parser) Parser fails InvalidDocument {
-	if peek(p).Kind != "name" { return InvalidDocument{Message: "expected a name"} }
-	bump(p)
-}
 // bounded stops where the original's own stack did: between 8,000 and 12,000.
 func bounded(depth int) fails InvalidDocument { if depth > 12000 { return InvalidDocument{Message: "document nesting exceeds 12000"} } }
 
-func value(p Parser, constant bool, depth int) Parser fails InvalidDocument {
+func value(tokens []Token, at int, constant bool, depth int) int fails InvalidDocument {
 	try bounded(depth)
-	let token = peek(p)
-	if token.Text == "$" && !constant { return name(bump(p)) }
+	let token = tokens[at]
+	if token.Text == "$" && !constant { return try name(tokens, at+1) }
 	if token.Text == "[" {
-		let mut next = bump(p)
-		for peek(next).Text != "]" { next = try value(next, constant, depth+1) }
-		return bump(next)
+		let mut next = at + 1
+		for tokens[next].Text != "]" { next = try value(tokens, next, constant, depth+1) }
+		return next + 1
 	}
 	if token.Text == "{" {
-		let mut next = bump(p)
-		for peek(next).Text != "}" { next = try value(try expect(try name(next), ":"), constant, depth+1) }
-		return bump(next)
+		let mut next = at + 1
+		for tokens[next].Text != "}" { next = try value(tokens, try expect(tokens, try name(tokens, next), ":"), constant, depth+1) }
+		return next + 1
 	}
-	if token.Kind == "name" || token.Kind == "string" || token.Kind == "number" { return bump(p) }
+	if token.Kind == "name" || token.Kind == "string" || token.Kind == "number" { return at + 1 }
 	InvalidDocument{Message: "expected a value"}
 }
 
-func arguments(p Parser, constant bool) Parser fails InvalidDocument {
-	if peek(p).Text != "(" { return p }
-	let mut next = bump(p)
-	next = try value(try expect(try name(next), ":"), constant, 0)
-	for peek(next).Text != ")" { next = try value(try expect(try name(next), ":"), constant, 0) }
-	bump(next)
+func arguments(tokens []Token, at int, constant bool) int fails InvalidDocument {
+	if tokens[at].Text != "(" { return at }
+	let mut next = at + 1
+	next = try value(tokens, try expect(tokens, try name(tokens, next), ":"), constant, 0)
+	for tokens[next].Text != ")" { next = try value(tokens, try expect(tokens, try name(tokens, next), ":"), constant, 0) }
+	next + 1
 }
-func directives(p Parser, constant bool) Parser fails InvalidDocument {
-	let mut next = p
-	for peek(next).Text == "@" { next = try arguments(try name(bump(next)), constant) }
+func directives(tokens []Token, at int, constant bool) int fails InvalidDocument {
+	let mut next = at
+	for tokens[next].Text == "@" { next = try arguments(tokens, try name(tokens, next+1), constant) }
 	next
 }
-func typeRef(p Parser, depth int) Parser fails InvalidDocument {
+func typeRef(tokens []Token, at int, depth int) int fails InvalidDocument {
 	try bounded(depth)
-	let next = if peek(p).Text == "[" { try expect(try typeRef(bump(p), depth+1), "]") } else { try name(p) }
-	if peek(next).Text == "!" { bump(next) } else { next }
+	let next = if tokens[at].Text == "[" { try expect(tokens, try typeRef(tokens, at+1, depth+1), "]") } else { try name(tokens, at) }
+	if tokens[next].Text == "!" { next + 1 } else { next }
 }
-func variables(p Parser) Parser fails InvalidDocument {
-	if peek(p).Text != "(" { return p }
-	let mut next = bump(p)
+func variables(tokens []Token, at int) int fails InvalidDocument {
+	if tokens[at].Text != "(" { return at }
+	let mut next = at + 1
 	let mut count = 0
-	for peek(next).Text != ")" {
-		next = try typeRef(try expect(try name(try expect(next, "$")), ":"), 0)
-		if peek(next).Text == "=" { next = try value(bump(next), true, 0) }
-		next = try directives(next, true)
+	for tokens[next].Text != ")" {
+		next = try typeRef(tokens, try expect(tokens, try name(tokens, try expect(tokens, next, "$")), ":"), 0)
+		if tokens[next].Text == "=" { next = try value(tokens, next+1, true, 0) }
+		next = try directives(tokens, next, true)
 		count = count + 1
 	}
 	if count == 0 { return InvalidDocument{Message: "empty variable definitions"} }
-	bump(next)
+	next + 1
 }
-func selection(p Parser, depth int) Parser fails InvalidDocument {
+func selection(tokens []Token, at int, depth int) int fails InvalidDocument {
 	try bounded(depth)
-	let mut next = try expect(p, "{")
+	let mut next = try expect(tokens, at, "{")
 	let mut count = 0
-	for peek(next).Text != "}" {
-		if peek(next).Text == "..." {
-			next = bump(next)
-			if peek(next).Kind == "name" && peek(next).Text != "on" {
-				next = try directives(try name(next), false)
+	for tokens[next].Text != "}" {
+		if tokens[next].Text == "..." {
+			next = next + 1
+			if tokens[next].Kind == "name" && tokens[next].Text != "on" {
+				next = try directives(tokens, try name(tokens, next), false)
 			} else {
-				if peek(next).Text == "on" { next = try name(bump(next)) }
-				next = try selection(try directives(next, false), depth+1)
+				if tokens[next].Text == "on" { next = try name(tokens, next+1) }
+				next = try selection(tokens, try directives(tokens, next, false), depth+1)
 			}
 		} else {
-			next = try name(next)
-			if peek(next).Text == ":" { next = try name(bump(next)) }
-			next = try directives(try arguments(next, false), false)
-			if peek(next).Text == "{" { next = try selection(next, depth+1) }
+			next = try name(tokens, next)
+			if tokens[next].Text == ":" { next = try name(tokens, next+1) }
+			next = try directives(tokens, try arguments(tokens, next, false), false)
+			if tokens[next].Text == "{" { next = try selection(tokens, next, depth+1) }
 		}
 		count = count + 1
 	}
 	if count == 0 { return InvalidDocument{Message: "empty selection"} }
-	bump(next)
+	next + 1
 }
 
 func Parse(text string) Document fails InvalidDocument {
-	if strings.ToValidUTF8(text, "�") != text { return InvalidDocument{Message: "document is not valid UTF-8"} }
-	let mut p = Parser{tokens: try lex(text), at: 0}
+	if strings.ToValidUTF8(text, "\ufffd") != text { return InvalidDocument{Message: "document is not valid UTF-8"} }
+	let tokens = try lex(text)
+	let mut at = 0
 	let mut mutations = []operation{}
 	let mut fragments = []Fragment{}
 	let mut count = 0
-	for peek(p).Kind != "end" {
-		let token = peek(p)
+	for tokens[at].Kind != "end" {
+		let token = tokens[at]
 		if token.Kind == "string" || (token.Kind == "name" && token.Text != "query" && token.Text != "mutation" && token.Text != "subscription" && token.Text != "fragment") {
-			p = description(p)
-			let extension = peek(p).Text == "extend"
+			at = description(tokens, at)
+			let extension = tokens[at].Text == "extend"
 			if extension {
 				if token.Kind == "string" { return InvalidDocument{Message: "description on an extension"} }
-				p = bump(p)
+				at = at + 1
 			}
-			p = try schemaDefinition(p, extension)
+			at = try schemaDefinition(tokens, at, extension)
 			count = count + 1
 			continue
 		}
 		if token.Text == "{" {
-			p = try selection(p, 0)
+			at = try selection(tokens, at, 0)
 		} else {
 			if token.Kind != "name" { return InvalidDocument{Message: "expected an operation or fragment"} }
-			p = bump(p)
+			at = at + 1
 			if token.Text == "fragment" {
-				if peek(p).Text == "on" { return InvalidDocument{Message: "fragment name cannot be on"} }
-				let named = peek(p).Text
-				p = try directives(try name(try expect(try name(p), "on")), false)
-				fragments = fragments.Append(Fragment{Name: named, At: p})
-				p = try selection(p, 0)
+				if tokens[at].Text == "on" { return InvalidDocument{Message: "fragment name cannot be on"} }
+				let named = tokens[at].Text
+				at = try directives(tokens, try name(tokens, try expect(tokens, try name(tokens, at), "on")), false)
+				fragments = fragments.Append(Fragment{Name: named, At: at})
+				at = try selection(tokens, at, 0)
 			} else {
 				if token.Text != "query" && token.Text != "mutation" && token.Text != "subscription" { return InvalidDocument{Message: "expected an executable operation"} }
-				if peek(p).Kind == "name" { p = bump(p) }
-				let given = p
-				p = try directives(try variables(p), false)
-				if token.Text == "mutation" { mutations = mutations.Append(operation{At: p, Defaults: defaults(given)}) }
-				p = try selection(p, 0)
+				if tokens[at].Kind == "name" { at = at + 1 }
+				let given = at
+				at = try directives(tokens, try variables(tokens, at), false)
+				if token.Text == "mutation" { mutations = mutations.Append(operation{At: at, Defaults: defaults(tokens, given)}) }
+				at = try selection(tokens, at, 0)
 			}
 		}
 		count = count + 1
 	}
 	if count == 0 { return InvalidDocument{Message: "empty document"} }
 	if len(mutations) == 0 { return Query{text: text} }
-	Mutation{text: text, asks: written{Operations: mutations, Fragments: fragments}}
+	Mutation{text: text, asks: written{Tokens: tokens, Operations: mutations, Fragments: fragments}}
 }
-
 // The mutation rule is structural. Generated strings cannot escape a quoted
 // value; generated prefixes exercise a mutation after other definitions.
 law MutationIsAnOperation(text string, later bool, mode uint8) {
