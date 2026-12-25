@@ -13,7 +13,8 @@ func root() commandline.Command {
 
 // rootFor builds only the branch of the command tree that args can reach:
 // a single group (and single issue subcommand when named) or shallow group
-// summaries for top-level help and unknown commands.
+// summaries for top-level help and unknown commands. A group named after the first
+// word (`--help issue list`) can still be reached, so that line gets the whole tree.
 func rootFor(args []string) commandline.Command {
 	let about = "Manage Linear issues, teams, projects, and authentication"
 	if len(args) > 0 {
@@ -25,6 +26,7 @@ func rootFor(args []string) commandline.Command {
 		if first == "file" { return commandline.Group("linear", about, "", []commandline.Command{fileCommands()}) }
 		if first == "api" { return commandline.Group("linear", about, "", []commandline.Command{apiCommands()}) }
 	}
+	for arg in args { if knownGroup(arg) { return root() } }
 	commandline.Group("linear", about, "", []commandline.Command{
 		commandline.Group("auth", "Authenticate with Linear", "", []commandline.Command{}),
 		commandline.Group("team", "Manage Linear teams", "", []commandline.Command{}),
