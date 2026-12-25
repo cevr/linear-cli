@@ -11,6 +11,30 @@ func root() commandline.Command {
 	commandline.Group("linear", "Manage Linear issues, teams, projects, and authentication", "", []commandline.Command{authCommands(), teamCommands(), projectCommands(), issueCommands(), fileCommands(), apiCommands()})
 }
 
+// rootFor builds only the branch of the command tree that args can reach:
+// a single group when args[0] names one, or shallow group summaries for
+// top-level help and unknown commands (which only display top-level names).
+func rootFor(args []string) commandline.Command {
+	let about = "Manage Linear issues, teams, projects, and authentication"
+	if len(args) > 0 {
+		let first = args[0]
+		if first == "auth" { return commandline.Group("linear", about, "", []commandline.Command{authCommands()}) }
+		if first == "team" { return commandline.Group("linear", about, "", []commandline.Command{teamCommands()}) }
+		if first == "project" { return commandline.Group("linear", about, "", []commandline.Command{projectCommands()}) }
+		if first == "issue" { return commandline.Group("linear", about, "", []commandline.Command{issueCommands()}) }
+		if first == "file" { return commandline.Group("linear", about, "", []commandline.Command{fileCommands()}) }
+		if first == "api" { return commandline.Group("linear", about, "", []commandline.Command{apiCommands()}) }
+	}
+	commandline.Group("linear", about, "", []commandline.Command{
+		commandline.Group("auth", "Authenticate with Linear", "", []commandline.Command{}),
+		commandline.Group("team", "Manage Linear teams", "", []commandline.Command{}),
+		commandline.Group("project", "Manage Linear projects", "", []commandline.Command{}),
+		commandline.Group("issue", "Read and mutate Linear issues", "", []commandline.Command{}),
+		commandline.Group("file", "Download files uploaded to Linear", "", []commandline.Command{}),
+		commandline.Group("api", "Access the Linear GraphQL API", "", []commandline.Command{}),
+	})
+}
+
 // auth runs by itself and also holds whoami.
 func authCommands() commandline.Command {
 	commandline.Command{Name: "auth", Effect: commandline.Changes, About: "Authenticate with Linear", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{}, Commands: []commandline.Command{

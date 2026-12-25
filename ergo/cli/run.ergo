@@ -62,7 +62,8 @@ func TryStatic(args []string) bool fails os.Exit needs io.Stdout {
 	if len(args) > 0 && knownGroup(args[0]) && !wantsHelpOrVersion(args) {
 		if !(len(args) == 1 && args[0] != "auth") { return false }
 	}
-	let parsed = commandline.Parse(root(), version, decodedArgs(args)) catch {
+	let decoded = decodedArgs(args)
+	let parsed = commandline.Parse(rootFor(decoded), version, decoded) catch {
 	case commandline.Refused as e:
 		io.Stdout.Println(e.Help)
 		return os.Exit{Code: 1, Message: e.Text}
@@ -106,7 +107,7 @@ func Run(args []string) fails os.Exit needs linear.Settings | linear.Tracker | l
 }
 
 func run(args []string) fails os.Exit | linear.InvalidInput | files.WriteFailed | linear.ApiError | linear.AuthError | exchange.Unknown | credential.NoToken | credential.ConfigError | linear.NoIssues | prompt.NotInteractive | prompt.Cancelled | io.ReadFailed needs linear.Settings | linear.Tracker | linear.Reader | linear.Workflow | linear.Writer | linear.RawQueries | linear.RawChanges | linear.Uploads | linear.Sessions | credential.Credentials | io.Stdout | io.Stderr | term.Terminal | exec.Runner | fs.Files | fs.Writes | Workspace {
-	let parsed = commandline.Parse(root(), version, args) catch {
+	let parsed = commandline.Parse(rootFor(args), version, args) catch {
 	case commandline.Refused as e:
 		io.Stdout.Println(e.Help)
 		return os.Exit{Code: 1, Message: e.Text}
