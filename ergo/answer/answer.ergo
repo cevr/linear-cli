@@ -38,9 +38,9 @@ func Whole(a Answer) Option[[]string] {
 
 // Get is the member of that name; the last one counts, as in JSON.parse.
 func Get(a Answer, name string) Option[Data] {
-	let mut idx = -1
-	for i, m in a.members { if m.Key == name { idx = i } }
-	if idx < 0 { None } else { Some[Data]{Value: a.members[idx].Value} }
+	let mut found Option[Data] = None
+	for m in a.members { if m.Key == name { found = Some[Data]{Value: m.Value} } }
+	found
 }
 
 // Truthy is JavaScript's: the original takes an answer's data and errors so.
