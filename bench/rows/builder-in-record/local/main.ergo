@@ -1,0 +1,14 @@
+import io
+import strings
+
+func main() needs Ambient {
+	let chunk = strings.Repeat("x", 65536)
+	let mut pieces = []string{}
+	for _ in 0..16 {
+		let mut b = strings.NewBuilder()
+		b.Grow(65536)
+		b.WriteString(chunk)
+		pieces = pieces.Append(b.String())
+	}
+	if len(pieces) == 0 { io.NewHost().Println("0") }
+}

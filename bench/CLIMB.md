@@ -2,7 +2,8 @@
 
 Instructions retired, millions, median of 10 or 20 runs against the offline fake (`bun bench/run.ts`).
 Native is the target route; Go is the route that ships today. A run repeats to 1%; whole runs differ by up to 3% with
-the machine, so read each beside the empty C program of its own run. The final numbers are in `head.json`.
+the machine, so read each beside the empty C program of its own run. The numbers of the joined head
+are in `results.json`, and what came after this log is in `JOIN.md`.
 
 | #   | Step                                                                                                                                  | Class                                         | Command                | Native before → after | Go before → after | Kept                |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------- | --------------------- | ----------------- | ------------------- |

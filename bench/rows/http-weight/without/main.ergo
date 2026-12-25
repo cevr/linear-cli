@@ -1,0 +1,10 @@
+import io
+import os
+
+func main() needs Ambient {
+	let args = os.NewHost().Args()
+	if len(args) == 0 {
+		io.NewHost().Println("v1")
+		return
+	}
+}

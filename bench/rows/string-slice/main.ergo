@@ -1,0 +1,18 @@
+// Native: 100,000 looks at two bytes of a string, by a slice of it ("slice") or by its bytes.
+import io
+import os
+import strings
+
+func main() needs os.Ambient {
+	let s = strings.Repeat("abcdefghij", 10000)
+	let bySlice = os.NewHost().Args()[0] == "slice"
+	let mut found = 0
+	for i in 0..len(s)-2 {
+		if bySlice {
+			if s[i:i+2] == "ij" { found = found + 1 }
+		} else {
+			if s[i] == 'i' && s[i+1] == 'j' { found = found + 1 }
+		}
+	}
+	io.NewHost().Println("\(found)")
+}

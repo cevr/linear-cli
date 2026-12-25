@@ -1,0 +1,6 @@
+import io
+
+func main() needs Ambient {
+	let s = "tok"
+	if len(s) == 0 { io.NewHost().Println("x") }
+}

@@ -137,7 +137,10 @@ for (const [command, rows] of Object.entries(out)) {
     Object.fromEntries(
       Object.entries(rows).map(([name, { error: off, digest: _, ...row }]) => [
         name,
-        { ...row, "error, %": Number(((off as Record<string, number>).instructions! * 100).toFixed(2)) },
+        {
+          ...row,
+          "error, %": Number(((off as Record<string, number>).instructions! * 100).toFixed(2)),
+        },
       ]),
     ),
   );
