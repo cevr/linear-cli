@@ -103,21 +103,62 @@ func take(found Found, m Mark, next []Token) Taken fails Problem {
 	}
 }
 
+func isAscii(s string) bool {
+	for i in 0..len(s) { if s[i] >= 128 { return false } }
+	true
+}
+
 // distance is how many letters to add, drop or change to turn a into b.
 func distance(a string, b string) int {
-	let from = strings.Split(a, "")
-	let to = strings.Split(b, "")
-	let mut row = []int{}
-	for j in 0..len(to)+1 { row = row.Append(j) }
-	for i, x in from {
-		let mut next = []int{i + 1}
-		for j, y in to {
-			let change = if x == y { 0 } else { 1 }
-			next = next.Append(math.Min(math.Min(row[j+1]+1, next[j]+1), row[j]+change))
+	if a == b { return 0 }
+	if isAscii(a) && isAscii(b) {
+		let m = len(a)
+		let n = len(b)
+		if m == 0 { return n }
+		if n == 0 { return m }
+		let mut row = []int{}
+		for j in 0..n+1 { row = row.Append(j) }
+		for i in 0..m {
+			let mut prev = row[0]
+			row[0] = i + 1
+			let x = a[i]
+			for j in 0..n {
+				let cur = row[j+1]
+				let change = if x == b[j] { 0 } else { 1 }
+				let del = cur + 1
+				let ins = row[j] + 1
+				let sub = prev + change
+				let mut best = if del < ins { del } else { ins }
+				if sub < best { best = sub }
+				row[j+1] = best
+				prev = cur
+			}
 		}
-		row = next
+		return row[n]
 	}
-	row[len(to)]
+	let mut from = []rune{}
+	for c in a { from = from.Append(c) }
+	let mut to = []rune{}
+	for c in b { to = to.Append(c) }
+	let n = len(to)
+	let mut row = []int{}
+	for j in 0..n+1 { row = row.Append(j) }
+	for i, x in from {
+		let mut prev = row[0]
+		row[0] = i + 1
+		for j, y in to {
+			let cur = row[j+1]
+			let change = if x == y { 0 } else { 1 }
+			let del = cur + 1
+			let ins = row[j] + 1
+			let sub = prev + change
+			let mut best = if del < ins { del } else { ins }
+			if sub < best { best = sub }
+			row[j+1] = best
+			prev = cur
+		}
+	}
+	row[n]
 }
 
 // DistanceIsAMetric: a word is at distance 0 from itself only, either way
@@ -126,12 +167,22 @@ law DistanceIsAMetric(a string, b string) {
 	distance(a, a) == 0 && distance(a, b) == distance(b, a) && (distance(a, b) == 0) == (a == b) && distance(a, a+"x") == 1
 }
 
+func runeCount(s string) int {
+	if isAscii(s) { return len(s) }
+	let mut n = 0
+	for _ in s { n = n + 1 }
+	n
+}
+
 // suggestion is the "Did you mean this?" text: the nearest names, when two
 // steps or fewer away.
 func suggestion(word string, names []string, shown func(string) string) string {
+	let wLen = runeCount(word)
 	let mut best = 3
 	let mut near = []string{}
 	for name in names {
+		let diff = wLen - runeCount(name)
+		if diff > 2 || diff < -2 { continue }
 		let d = distance(word, name)
 		if d < best {
 			best = d
@@ -216,62 +267,68 @@ func values(c Command, texts Map[string, []string], operands []string) Values fa
 	Values{flags: flags, operands: operands}
 }
 
-// Parse reads args against root; version is the line --version prints. --help and --version are read at any place,
-// before any other flag is judged.
-func Parse(root Command, version string, args []string) Parsed fails Refused {
-	let split = slices.Index(args, "--")
-	let trailing = if split < 0 { []string{} } else { args[split+1:] }
-	let words = tokens(if split < 0 { args } else { args[:split] })
-	let mut command = root
-	let mut path = root.Name
-	let mut texts = Map[string, []string]{}
-	let mut asked = Map[string, []string]{}
-	let mut operands = []string{}
-	let mut problems = []Problem{}
-	let mut at = 0
+let globalFlags = []Flag{helpFlag, versionFlag}
+
+type parseState {
+	texts    Map[string, []string],
+	asked    Map[string, []string],
+	operands []string,
+	problems []Problem,
+}
+
+// parseAt walks words starting at index start with an immutable Command binding,
+// avoiding deep-cloning the Command tree on entry and descent.
+func parseAt(command Command, rootName string, path string, version string, words []Token, start int, trailing []string, st mut parseState) Parsed fails Refused {
+	let mut at = start
 	for at < len(words) {
 		let word = words[at]
 		at = at + 1
 		match word {
 		case Operand as o:
-			let below = slices.Find(command.Commands, func(c Command) bool { c.Name == o.Text })
-			if len(operands) > 0 || len(command.Commands) == 0 {
-				operands = operands.Append(o.Text)
+			if len(st.operands) > 0 || len(command.Commands) == 0 {
+				st.operands = st.operands.Append(o.Text)
 				continue
 			}
-			match below {
-			case Some[Command] as c:
-				command = c.Value
-				path = path + " " + c.Value.Name
-			case None:
-				problems = problems.Append(unknown(o.Text, command.Commands, path))
-				operands = operands.Append(o.Text)
+			let mut matched = -1
+			for idx, sub in command.Commands {
+				if sub.Name == o.Text {
+					matched = idx
+					break
+				}
 			}
+			if matched >= 0 {
+				return try parseAt(command.Commands[matched], rootName, path+" "+o.Text, version, words, at, trailing, st)
+			}
+			st.problems = st.problems.Append(unknown(o.Text, command.Commands, path))
+			st.operands = st.operands.Append(o.Text)
 		case Mark as m:
-			let everywhere = find([]Flag{helpFlag, versionFlag}, m)
 			let found = match find(command.Flags, m) {
 			case Some[Found] as f:
 				Some[Found]{Value: f.Value}
 			case None:
-				everywhere
+				find(globalFlags, m)
 			}
 			match found {
 			case None:
-				problems = problems.Append(unrecognized(m, command.Flags, path))
+				st.problems = st.problems.Append(unrecognized(m, command.Flags, path))
 			case Some[Found] as f:
 				let taken = take(f.Value, m, words[at:]) catch {
 				case Problem as p:
-					problems = problems.Append(p)
+					st.problems = st.problems.Append(p)
 					continue
 				}
 				at = at + taken.Words
 				let name = f.Value.Flag.Name
-				if name == "help" || name == "version" { asked[name] = asked.Get(name).GetOr([]string{}).Append(taken.Text) } else { texts[name] = texts.Get(name).GetOr([]string{}).Append(taken.Text) }
+				if name == "help" || name == "version" {
+					st.asked[name] = st.asked.Get(name).GetOr([]string{}).Append(taken.Text)
+				} else {
+					st.texts[name] = st.texts.Get(name).GetOr([]string{}).Append(taken.Text)
+				}
 			}
 		}
 	}
-	for f in []Flag{helpFlag, versionFlag} {
-		match asked.Get(f.Name) {
+	for f in globalFlags {
+		match st.asked.Get(f.Name) {
 		case Some[[]string] as given:
 			let _ = single(f, given.Value) catch {
 			case Problem as p:
@@ -281,13 +338,23 @@ func Parse(root Command, version string, args []string) Parsed fails Refused {
 		case None:
 		}
 	}
-	if len(problems) > 0 { return refused(path, command, problems) }
-	for word in trailing { operands = operands.Append(word) }
-	let read = values(command, texts, operands) catch {
+	if len(st.problems) > 0 { return refused(path, command, st.problems) }
+	for word in trailing { st.operands = st.operands.Append(word) }
+	let read = values(command, st.texts, st.operands) catch {
 	case Problem as p:
 		return refused(path, command, []Problem{p})
 	}
-	if path == root.Name { return Say{Text: Help(path, command)} }
+	if path == rootName { return Say{Text: Help(path, command)} }
 	if command.Hint != "" { return Say{Text: command.Hint} }
-	Run{Path: path[len(root.Name)+1:], Effect: command.Effect, Values: read}
+	Run{Path: path[len(rootName)+1:], Effect: command.Effect, Values: read}
+}
+
+// Parse reads args against root; version is the line --version prints. --help and --version are read at any place,
+// before any other flag is judged.
+func Parse(root Command, version string, args []string) Parsed fails Refused {
+	let split = slices.Index(args, "--")
+	let trailing = if split < 0 { []string{} } else { args[split+1:] }
+	let words = tokens(if split < 0 { args } else { args[:split] })
+	let mut st = parseState{texts: Map[string, []string]{}, asked: Map[string, []string]{}, operands: []string{}, problems: []Problem{}}
+	try parseAt(root, root.Name, root.Name, version, words, 0, trailing, &st)
 }
