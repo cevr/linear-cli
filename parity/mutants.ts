@@ -716,8 +716,15 @@ const mutants: Mutant[] = [
   {
     name: "read-flags-load-every-relation",
     file: "graphqlhttp/issue.ergo",
-    from: "if options.Relations {",
-    to: "if true {",
+    from: "if options.Relations { wanted",
+    to: "if true { wanted",
+    also: [
+      {
+        file: "graphqlhttp/issue.ergo",
+        from: "if options.Relations {\n",
+        to: "if true {\n",
+      },
+    ],
     pkg: "",
     guard: "parity mismatch",
     args: ["--phase=2", "--case=view-json"],
