@@ -1,0 +1,29 @@
+// Native: json.Decode of N rows of 285 bytes into records. N 0 builds the text only.
+import io
+import json
+import os
+import strconv
+import strings
+
+type state { Id string, Name string, Type string }
+type node { Id string, Identifier string, Title string, Url string, BranchName string, Priority int, PriorityLabel string, State json.Nullable[state] }
+type nodes { Nodes []node }
+
+func main() needs os.Ambient {
+	let args = os.NewHost().Args()
+	let n = strconv.Atoi(args[0]) catch {
+	case _:
+		1
+	}
+	let row = "{\"id\":\"00000000-0000-4000-9000-000000001000\",\"identifier\":\"ENG-123\",\"title\":\"Route packet 1 through the relay\",\"url\":\"https://linear.app/issue/ENG-123\",\"branchName\":\"eng-123-route-packet-1\",\"priority\":2,\"priorityLabel\":\"High\",\"state\":{\"id\":\"state-1\",\"name\":\"Todo\",\"type\":\"unstarted\"}}"
+	let text = "{\"nodes\":[" + strings.Repeat(row+",", n-1) + row + "]}"
+	if len(args) > 1 {
+		io.NewHost().Println("\(len(text))")
+		return
+	}
+	let read = json.Decode(json.Codec[nodes]{MaxBytes: 0, MaxDepth: 0}, text) catch {
+	case _:
+		nodes{Nodes: []node{}}
+	}
+	io.NewHost().Println("\(len(read.Nodes))")
+}

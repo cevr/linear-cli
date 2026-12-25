@@ -65,6 +65,17 @@ func benchCounts() {
 }
 `,
 );
+// The text names each codec's functions in a package variable. A function of a provider outside
+// std names its variable again, which plain Go calls an initialization cycle (the compiler's own
+// build does not): set those variables in an init.
+const main = join(source, "main.go");
+const text = readFileSync(main, "utf8");
+const set = text.replace(
+  /^var (ergo__Witness_\d+) = (struct \{\n[\s\S]*?\n\})(\{[\s\S]*?\n\}(?:, .*\})?)$/gm,
+  (_, name: string, type: string, value: string) =>
+    `var ${name} ${type}\n\nfunc init() {\n${name} = ${type}${value}\n}`,
+);
+writeFileSync(main, set);
 must("go", ["build", "-ldflags=-w", "-o", program, "."], source);
 if (profile) {
   mkdirSync(resolve(profile), { recursive: true });

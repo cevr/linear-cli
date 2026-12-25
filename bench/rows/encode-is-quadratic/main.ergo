@@ -1,0 +1,17 @@
+// Native: json.Encode of N rows of two short strings.
+import io
+import json
+import os
+import strconv
+
+type row { A string, B string }
+
+func main() needs os.Ambient {
+	let n = strconv.Atoi(os.NewHost().Args()[0]) catch {
+	case _:
+		0
+	}
+	let mut rows = []row{}
+	for _ in 0..n { rows = rows.Append(row{A: "abcdefghij", B: "0123456789"}) }
+	io.NewHost().Println("\(len(json.Encode(json.Codec[[]row]{MaxBytes: 0, MaxDepth: 0}, rows)))")
+}
