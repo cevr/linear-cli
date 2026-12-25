@@ -64,11 +64,19 @@ func eight(s string, i int) uint64 {
 	uint64(s[i]) | uint64(s[i+1])<<uint64(8) | uint64(s[i+2])<<uint64(16) | uint64(s[i+3])<<uint64(24) | uint64(s[i+4])<<uint64(32) | uint64(s[i+5])<<uint64(40) | uint64(s[i+6])<<uint64(48) | uint64(s[i+7])<<uint64(56)
 }
 
+// classes has a 1 for each byte that a string cannot hold as it is.
+let classes = strings.Repeat("\x01", 32) + "\x00\x00\x01" + strings.Repeat("\x00", 57) + "\x01" + strings.Repeat("\x00", 34) + strings.Repeat("\x01", 129)
+
 // PlainEnd is the index at or after start of the first byte that a string cannot hold as
 // it is: a quote, a backslash, a control character, or one past ASCII. It reads eight
 // bytes at a time. Each mask is exact up to its first marked byte, which is all it needs.
 func PlainEnd(s string, start int) int {
 	let mut i = start
+	// Most runs are short: a look at a table costs less than a word for them.
+	let short = if start+24 < len(s) { start + 24 } else { len(s) }
+	let table = classes
+	for i < short && table[int(s[i])] == 0 { i = i + 1 }
+	if i < short { return i }
 	for i+8 <= len(s) {
 		let w = eight(s, i)
 		let quote = w ^ 0x2222222222222222
@@ -226,6 +234,11 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 				i = i + 1
 				if !isKey {
 					ended = true
+				} else if depth > 1 && i+1 < n && part[i] == ':' && part[i+1] == '"' {
+					// A string's member, without white space: most of an answer.
+					isKey = false
+					i = i + 2
+					continue
 				} else {
 					at = colon
 					if depth == 1 { to = i - 1 }
@@ -341,11 +354,21 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 		}
 		let member = ended && depth == 1 && object
 		if to < 0 {
-			if ended { at = if depth == 0 { done } else { after } }
 			if !member {
+				if !ended { continue }
 				ended = false
+				if depth == 0 {
+					at = done
+				} else if i+1 < n && part[i] == ',' && part[i+1] == '"' && !lists[depth-1] {
+					isKey = true
+					at = inString
+					i = i + 2
+				} else {
+					at = after
+				}
 				continue
 			}
+			at = after
 			to = i
 		} else if ended {
 			at = done
