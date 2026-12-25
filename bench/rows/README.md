@@ -38,6 +38,19 @@ buffered. It is here so that no rule is made of it. `list-in-record` as a lint r
 `ergo/compactjson` provides `codec.Reader` and `codec.Writer`, so its callers and types read as with `json`. **To be
 deleted when std lands.** Native `issue view`: the writer took it from 122.8 to 62.3 M, the reader from 161.9 to 122.8 M.
 
+## A client that does not give up: `client-deadline`
+
+Class std. `bun bench/rows/client-deadline/run.ts` makes one request to a loopback server that accepts and never answers, or sends the head and half the body and holds. The limit is 5 s, set in one of two ways: `timeout.After` around the send, as linear does, or the client's own three `http.Limits` alone. Expected in every case: exit 1 after about 5 s, and with `timeout.After` the text "Error: The operation timed out.". Each was run once and killed at 20 s.
+
+| Server         | Limit           | Native         | Go route                        |
+| -------------- | --------------- | -------------- | ------------------------------- |
+| never answers  | `timeout.After` | killed at 20 s | exit 1 after 5.1 s, as expected |
+| never answers  | `http.Limits`   | killed at 20 s | killed at 20 s                  |
+| stops mid-body | `timeout.After` | killed at 20 s | exit 1 after 5.0 s, as expected |
+| stops mid-body | `http.Limits`   | killed at 20 s | killed at 20 s                  |
+
+So `http.Limits` bounds neither client's wait, and on the native route `timeout.After` does not end the send either. The native linear, main's too, therefore waits on such a server past its limit. What would do: the client arms its limits, and a blocked native send ends when its scope does.
+
 ## Lint rules, in words
 
 1. **Two appends in one statement on a field or a `mut` name.** Holds until `chained-append` is fixed; a formatter could

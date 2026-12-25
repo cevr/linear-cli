@@ -1,0 +1,36 @@
+import http
+import io
+import os
+import time
+import timeout
+
+type head { Status int }
+
+// client-deadline ORIGIN after | limits: one request to a server that does not finish its answer.
+// after gives up as linear does, by timeout.After around the send; limits by the client's own three limits alone.
+func main() fails os.Exit needs Ambient {
+	let args = os.NewHost().Args()
+	let own = if args[1] == "limits" { 5s } else { 30s }
+	let net = http.NewClient(args[0], http.Limits{MaxBodyBytes: 65536, MaxHeaderBytes: 65536, IdleTimeout: own, ReadHeaderTimeout: own, ReadBodyTimeout: own}, []http.Credential{}) catch {
+	case _:
+		return os.Exit{Code: 2, Message: "no client"}
+	}
+	let request = http.Request{Method: "POST", Path: "/graphql", RawPath: "", Query: []http.Field{}, Header: []http.Field{}, Body: http.Buffered{Text: "{}"}}
+	let patience = if args[1] == "limits" { 60s } else { 5s }
+	let got = with context { time.Scheduler: time.NewLiveScheduler() } {
+		timeout.After(patience) {
+			let response = try net.SendInto(request, http.AnySuccess, func(part string) fails http.SinkFailed {})
+			head{Status: response.Status}
+		}
+	} catch {
+	case timeout.Expired:
+		return os.Exit{Code: 1, Message: "Error: The operation timed out."}
+	case http.RequestFailed:
+		return os.Exit{Code: 1, Message: "request failed"}
+	case http.StatusRefused:
+		return os.Exit{Code: 2, Message: "status refused"}
+	case http.SinkFailed:
+		return os.Exit{Code: 2, Message: "sink failed"}
+	}
+	io.NewHost().Println("answered \(got.Status)")
+}
