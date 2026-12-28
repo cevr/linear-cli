@@ -25,4 +25,4 @@ two builds print different bytes.
 | project-list      | `linear project list --json`                                         | `benchWorld()`                                                        |        1 |    0 | `2a89359cc727e428278ed8cd55d895257a0dfe0a80ac11fb7f4ce56900ef2320` |
 | unknown           | `linear isue list`                                                   | none                                                                  |        0 |    1 | `82c5e0f2318767d570c7b7518ca227945bc9869a6d3aabd3627cb26d3fc9f879` |
 
-`budgets.json` beside this file holds the budgets of the commands that stand above main, or did in one series.
+`budgets.json` beside this file holds a budget for every command here, on both routes: see [JOIN.md](JOIN.md#the-budgets).

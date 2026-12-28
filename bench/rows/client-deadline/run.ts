@@ -1,6 +1,8 @@
 // Runs the row on both routes against two loopback servers: one accepts and never answers, one sends
-// the head and half the body, then holds. A client that keeps its limit of 5 s ends with exit 1;
-// one that does not is killed after 20 s. Exit 1 when any run had to be killed.
+// the head and half the body, then holds. A run that does not give up is killed after 20 s.
+// Killed with timeout.After around the send is a defect: std gives the caller's scope as the time
+// limit, and it does not hold. Killed with http.Limits alone is what std documents, and the change
+// this row asks for. Exit 1 while there is a defect.
 //   ERGO=PATH ERGO_STD=PATH bun bench/rows/client-deadline/run.ts
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -12,7 +14,7 @@ import { ergo } from "../../../scripts/compile";
 const scratch = mkdtempSync(join(tmpdir(), "client-deadline-"));
 const half =
   'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 20\r\n\r\n{"data":{';
-let killed = 0;
+let defects = 0;
 for (const [route, compiler] of [
   ["native", process.env.ERGO_NATIVE ?? join(dirname(ergo()), "ergo-self")],
   ["go", ergo()],
@@ -43,8 +45,9 @@ for (const [route, compiler] of [
       const timer = setTimeout(() => child.kill("SIGKILL"), 20_000);
       const code = await new Promise<number | null>((done) => child.on("close", done));
       clearTimeout(timer);
-      if (code === null) killed++;
-      const how = code === null ? "KILLED" : `exit ${code}`;
+      if (code === null && limit === "after") defects++;
+      const why = limit === "after" ? "a defect" : "as documented, the change asked for";
+      const how = code === null ? `KILLED (${why})` : `exit ${code}`;
       const seconds = ((performance.now() - from) / 1000).toFixed(1);
       console.log(`${route} | ${name} | ${limit} | ${how} after ${seconds} s | ${said.trim()}`);
       for (const socket of sockets) socket.destroy();
@@ -52,4 +55,4 @@ for (const [route, compiler] of [
     }
 }
 rmSync(scratch, { recursive: true });
-process.exit(killed > 0 ? 1 : 0);
+process.exit(defects > 0 ? 1 : 0);
