@@ -1,90 +1,1608 @@
 {
-  "note": "measured is the median of five series, each interleaved with main (8e4a22429e) on darwin/arm64, 80 runs on the Go route and 40 on the native; error is the farthest a series was from it. Over budget: a median above measured * (1 + error). Footprint in bytes. Run main beside the build, as these were. JOIN.md says why some stand above main.",
-  "go": {
-    "version": {
-      "footprint": {
-        "main": 4768440,
-        "measured": 4784800,
-        "error": 0.0103
+  "note": "Made by bench/budgets.ts on darwin/arm64; it says what each word means. By the commit of the Ergo that built, the route, the command. main is 8e4a22429e, before the climbs.",
+  "ergo": {
+    "5b4af7e2ab": {
+      "go": {
+        "version": {
+          "instructions": {
+            "main": 38729980,
+            "measured": 38388429,
+            "spread": 0.00675,
+            "margin": 0.0135
+          },
+          "allocs": {
+            "main": 679,
+            "measured": 537,
+            "spread": 0,
+            "margin": 0.00187
+          },
+          "footprint": {
+            "main": 4391560,
+            "measured": 4391560,
+            "spread": 0.00374,
+            "margin": 0.00747
+          },
+          "faults": {
+            "main": 870,
+            "measured": 855,
+            "spread": 0.00234,
+            "margin": 0.00468
+          }
+        },
+        "help": {
+          "instructions": {
+            "main": 38766137,
+            "measured": 38439174,
+            "spread": 0.00685,
+            "margin": 0.0137
+          },
+          "allocs": {
+            "main": 704,
+            "measured": 554,
+            "spread": 0,
+            "margin": 0.00181
+          },
+          "footprint": {
+            "main": 4391560,
+            "measured": 4424328,
+            "spread": 0.00741,
+            "margin": 0.01482
+          },
+          "faults": {
+            "main": 870,
+            "measured": 860,
+            "spread": 0.00233,
+            "margin": 0.00466
+          }
+        },
+        "issue-view-help": {
+          "instructions": {
+            "main": 38812799,
+            "measured": 38504551,
+            "spread": 0.00653,
+            "margin": 0.01306
+          },
+          "allocs": {
+            "main": 795,
+            "measured": 569,
+            "spread": 0,
+            "margin": 0.00176
+          },
+          "footprint": {
+            "main": 4407920,
+            "measured": 4424352,
+            "spread": 0.0037,
+            "margin": 0.00741
+          },
+          "faults": {
+            "main": 872,
+            "measured": 863,
+            "spread": 0.00116,
+            "margin": 0.00232
+          }
+        },
+        "issue-list": {
+          "instructions": {
+            "main": 42091089,
+            "measured": 42449671,
+            "spread": 0.00645,
+            "margin": 0.0129
+          },
+          "allocs": {
+            "main": 1740,
+            "measured": 1131,
+            "spread": 0,
+            "margin": 0.00089
+          },
+          "footprint": {
+            "main": 4981384,
+            "measured": 4997768,
+            "spread": 0.00984,
+            "margin": 0.01967
+          },
+          "faults": {
+            "main": 978,
+            "measured": 991,
+            "spread": 0.00202,
+            "margin": 0.00404
+          }
+        },
+        "issue-list-text": {
+          "instructions": {
+            "main": 41896593,
+            "measured": 42038142,
+            "spread": 0.00583,
+            "margin": 0.01165
+          },
+          "allocs": {
+            "main": 1873,
+            "measured": 1056,
+            "spread": 0,
+            "margin": 0.00095
+          },
+          "footprint": {
+            "main": 4883080,
+            "measured": 4866720,
+            "spread": 0.00673,
+            "margin": 0.01346
+          },
+          "faults": {
+            "main": 969,
+            "measured": 982,
+            "spread": 0.00204,
+            "margin": 0.00408
+          }
+        },
+        "issue-view-text": {
+          "instructions": {
+            "main": 66784144,
+            "measured": 46406262,
+            "spread": 0.00743,
+            "margin": 0.01485
+          },
+          "allocs": {
+            "main": 24933,
+            "measured": 1870,
+            "spread": 0,
+            "margin": 0.00054
+          },
+          "footprint": {
+            "main": 9175688,
+            "measured": 6046368,
+            "spread": 0.00272,
+            "margin": 0.00543
+          },
+          "faults": {
+            "main": 1246,
+            "measured": 1060,
+            "spread": 0.00095,
+            "margin": 0.00189
+          }
+        },
+        "issue-view": {
+          "instructions": {
+            "main": 68856536,
+            "measured": 48039723,
+            "spread": 0.00642,
+            "margin": 0.01283
+          },
+          "allocs": {
+            "main": 24830,
+            "measured": 1766,
+            "spread": 0,
+            "margin": 0.00057
+          },
+          "footprint": {
+            "main": 9568904,
+            "measured": 6455944,
+            "spread": 0.00508,
+            "margin": 0.01016
+          },
+          "faults": {
+            "main": 1274,
+            "measured": 1089,
+            "spread": 0.00184,
+            "margin": 0.00368
+          }
+        },
+        "issue-create": {
+          "instructions": {
+            "main": 40636763,
+            "measured": 40752053,
+            "spread": 0.00591,
+            "margin": 0.01181
+          },
+          "allocs": {
+            "main": 1254,
+            "measured": 1115,
+            "spread": 0,
+            "margin": 0.0009
+          },
+          "footprint": {
+            "main": 4604576,
+            "measured": 4604552,
+            "spread": 0.00357,
+            "margin": 0.00713
+          },
+          "faults": {
+            "main": 960,
+            "measured": 968,
+            "spread": 0.00104,
+            "margin": 0.00207
+          }
+        },
+        "issue-comment": {
+          "instructions": {
+            "main": 40119518,
+            "measured": 40231840,
+            "spread": 0.0067,
+            "margin": 0.0134
+          },
+          "allocs": {
+            "main": 1083,
+            "measured": 935,
+            "spread": 0,
+            "margin": 0.00107
+          },
+          "footprint": {
+            "main": 4539016,
+            "measured": 4555400,
+            "spread": 0.0072,
+            "margin": 0.01439
+          },
+          "faults": {
+            "main": 948,
+            "measured": 958,
+            "spread": 0.00209,
+            "margin": 0.00418
+          }
+        },
+        "issue-start-dry": {
+          "instructions": {
+            "main": 55844413,
+            "measured": 43415466,
+            "spread": 0.00771,
+            "margin": 0.01542
+          },
+          "allocs": {
+            "main": 16118,
+            "measured": 1156,
+            "spread": 0,
+            "margin": 0.00087
+          },
+          "footprint": {
+            "main": 7209632,
+            "measured": 5145224,
+            "spread": 0.00637,
+            "margin": 0.01274
+          },
+          "faults": {
+            "main": 1126,
+            "measured": 1006,
+            "spread": 0.00199,
+            "margin": 0.00398
+          }
+        },
+        "api-graphql": {
+          "instructions": {
+            "main": 209758063,
+            "measured": 78580739,
+            "spread": 0.00359,
+            "margin": 0.00718
+          },
+          "allocs": {
+            "main": 159968,
+            "measured": 1266,
+            "spread": 0.00079,
+            "margin": 0.00158
+          },
+          "footprint": {
+            "main": 32015008,
+            "measured": 11649696,
+            "spread": 0.00282,
+            "margin": 0.00563
+          },
+          "faults": {
+            "main": 2623,
+            "measured": 1388,
+            "spread": 0.00073,
+            "margin": 0.00145
+          }
+        },
+        "api-graphql-plain": {
+          "instructions": {
+            "main": 101081719,
+            "measured": 64913852,
+            "spread": 0.00275,
+            "margin": 0.0055
+          },
+          "allocs": {
+            "main": 15190,
+            "measured": 1046,
+            "spread": 0,
+            "margin": 0.00096
+          },
+          "footprint": {
+            "main": 17679032,
+            "measured": 5735072,
+            "spread": 0.00286,
+            "margin": 0.00572
+          },
+          "faults": {
+            "main": 1746,
+            "measured": 1027,
+            "spread": 0.00098,
+            "margin": 0.00195
+          }
+        },
+        "team-list": {
+          "instructions": {
+            "main": 40105083,
+            "measured": 40282700,
+            "spread": 0.00614,
+            "margin": 0.01227
+          },
+          "allocs": {
+            "main": 1027,
+            "measured": 912,
+            "spread": 0,
+            "margin": 0.0011
+          },
+          "footprint": {
+            "main": 4522680,
+            "measured": 4555400,
+            "spread": 0.01079,
+            "margin": 0.02158
+          },
+          "faults": {
+            "main": 947,
+            "measured": 959,
+            "spread": 0.00313,
+            "margin": 0.00626
+          }
+        },
+        "project-list": {
+          "instructions": {
+            "main": 40138641,
+            "measured": 40299830,
+            "spread": 0.00671,
+            "margin": 0.01342
+          },
+          "allocs": {
+            "main": 1028,
+            "measured": 924,
+            "spread": 0,
+            "margin": 0.00109
+          },
+          "footprint": {
+            "main": 4539016,
+            "measured": 4588168,
+            "spread": 0.00714,
+            "margin": 0.01428
+          },
+          "faults": {
+            "main": 950,
+            "measured": 960,
+            "spread": 0.00209,
+            "margin": 0.00417
+          }
+        },
+        "unknown": {
+          "instructions": {
+            "main": 38849857,
+            "measured": 38490339,
+            "spread": 0.00618,
+            "margin": 0.01236
+          },
+          "allocs": {
+            "main": 851,
+            "measured": 573,
+            "spread": 0,
+            "margin": 0.00175
+          },
+          "footprint": {
+            "main": 4407920,
+            "measured": 4424328,
+            "spread": 0.00741,
+            "margin": 0.01482
+          },
+          "faults": {
+            "main": 872,
+            "measured": 862,
+            "spread": 0.00233,
+            "margin": 0.00465
+          }
+        },
+        "binary": {
+          "bytes": {
+            "main": 8905954,
+            "measured": 9124050,
+            "spread": 0,
+            "margin": 0.001
+          }
+        }
+      },
+      "native": {
+        "version": {
+          "instructions": {
+            "main": 17193700,
+            "measured": 16480927,
+            "spread": 0.00085,
+            "margin": 0.00169
+          },
+          "allocs": {
+            "main": 328,
+            "measured": 39,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 1999280,
+            "measured": 1917360,
+            "spread": 0,
+            "margin": 0.00855
+          },
+          "faults": {
+            "main": 331,
+            "measured": 295,
+            "spread": 0.00339,
+            "margin": 0.00678
+          }
+        },
+        "help": {
+          "instructions": {
+            "main": 17272919,
+            "measured": 16669752,
+            "spread": 0.00078,
+            "margin": 0.00156
+          },
+          "allocs": {
+            "main": 423,
+            "measured": 73,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2015664,
+            "measured": 1950128,
+            "spread": 0,
+            "margin": 0.00841
+          },
+          "faults": {
+            "main": 335,
+            "measured": 317,
+            "spread": 0,
+            "margin": 0.00316
+          }
+        },
+        "issue-view-help": {
+          "instructions": {
+            "main": 17328775,
+            "measured": 16733950,
+            "spread": 0.00065,
+            "margin": 0.0013
+          },
+          "allocs": {
+            "main": 469,
+            "measured": 100,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2015664,
+            "measured": 1982896,
+            "spread": 0,
+            "margin": 0.00827
+          },
+          "faults": {
+            "main": 335,
+            "measured": 322,
+            "spread": 0,
+            "margin": 0.00311
+          }
+        },
+        "issue-list": {
+          "instructions": {
+            "main": 47378692,
+            "measured": 29844896,
+            "spread": 0.00193,
+            "margin": 0.00385
+          },
+          "allocs": {
+            "main": 12850,
+            "measured": 1988,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2539952,
+            "measured": 2359728,
+            "spread": 0.00696,
+            "margin": 0.01391
+          },
+          "faults": {
+            "main": 430,
+            "measured": 422,
+            "spread": 0,
+            "margin": 0.00237
+          }
+        },
+        "issue-list-text": {
+          "instructions": {
+            "main": 37636891,
+            "measured": 26863850,
+            "spread": 0.002,
+            "margin": 0.00399
+          },
+          "allocs": {
+            "main": 10754,
+            "measured": 2015,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2359728,
+            "measured": 2343344,
+            "spread": 0,
+            "margin": 0.007
+          },
+          "faults": {
+            "main": 419,
+            "measured": 419,
+            "spread": 0,
+            "margin": 0.00239
+          }
+        },
+        "issue-view-text": {
+          "instructions": {
+            "main": 196631117,
+            "measured": 46631974,
+            "spread": 0.00122,
+            "margin": 0.00244
+          },
+          "allocs": {
+            "main": 105352,
+            "measured": 6759,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 3359152,
+            "measured": 3310000,
+            "spread": 0.0198,
+            "margin": 0.03959
+          },
+          "faults": {
+            "main": 491,
+            "measured": 493,
+            "spread": 0.01015,
+            "margin": 0.02029
+          }
+        },
+        "issue-view": {
+          "instructions": {
+            "main": 270807613,
+            "measured": 59529135,
+            "spread": 0.00161,
+            "margin": 0.00322
+          },
+          "allocs": {
+            "main": 112384,
+            "measured": 10097,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 4161968,
+            "measured": 3490224,
+            "spread": 0.02348,
+            "margin": 0.04695
+          },
+          "faults": {
+            "main": 540,
+            "measured": 504,
+            "spread": 0.00993,
+            "margin": 0.01985
+          }
+        },
+        "issue-create": {
+          "instructions": {
+            "main": 20234623,
+            "measured": 19768932,
+            "spread": 0.00336,
+            "margin": 0.00671
+          },
+          "allocs": {
+            "main": 1803,
+            "measured": 1397,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2113968,
+            "measured": 2113968,
+            "spread": 0.00777,
+            "margin": 0.01553
+          },
+          "faults": {
+            "main": 409,
+            "measured": 414,
+            "spread": 0,
+            "margin": 0.00242
+          }
+        },
+        "issue-comment": {
+          "instructions": {
+            "main": 18712470,
+            "measured": 18501837,
+            "spread": 0.00259,
+            "margin": 0.00517
+          },
+          "allocs": {
+            "main": 1027,
+            "measured": 811,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2097584,
+            "measured": 2097584,
+            "spread": 0,
+            "margin": 0.00782
+          },
+          "faults": {
+            "main": 392,
+            "measured": 394,
+            "spread": 0,
+            "margin": 0.00254
+          }
+        },
+        "issue-start-dry": {
+          "instructions": {
+            "main": 109399965,
+            "measured": 33806412,
+            "spread": 0.00384,
+            "margin": 0.00768
+          },
+          "allocs": {
+            "main": 60796,
+            "measured": 4123,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2982320,
+            "measured": 2687408,
+            "spread": 0,
+            "margin": 0.0061
+          },
+          "faults": {
+            "main": 459,
+            "measured": 445,
+            "spread": 0.00225,
+            "margin": 0.0045
+          }
+        },
+        "api-graphql": {
+          "instructions": {
+            "main": 989889917,
+            "measured": 128480492,
+            "spread": 0.00036,
+            "margin": 0.001
+          },
+          "allocs": {
+            "main": 643786,
+            "measured": 9405,
+            "spread": 0.00011,
+            "margin": 0.00022
+          },
+          "footprint": {
+            "main": 9355696,
+            "measured": 5702064,
+            "spread": 0.01437,
+            "margin": 0.02873
+          },
+          "faults": {
+            "main": 832,
+            "measured": 607,
+            "spread": 0.00989,
+            "margin": 0.01977
+          }
+        },
+        "api-graphql-plain": {
+          "instructions": {
+            "main": 418980485,
+            "measured": 105689685,
+            "spread": 0.00053,
+            "margin": 0.00105
+          },
+          "allocs": {
+            "main": 77064,
+            "measured": 812,
+            "spread": 0.00493,
+            "margin": 0.00986
+          },
+          "footprint": {
+            "main": 9388464,
+            "measured": 5489072,
+            "spread": 0.01791,
+            "margin": 0.03581
+          },
+          "faults": {
+            "main": 834,
+            "measured": 594,
+            "spread": 0.01347,
+            "margin": 0.02694
+          }
+        },
+        "team-list": {
+          "instructions": {
+            "main": 18754316,
+            "measured": 18344089,
+            "spread": 0.00231,
+            "margin": 0.00461
+          },
+          "allocs": {
+            "main": 1040,
+            "measured": 684,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2113968,
+            "measured": 2113968,
+            "spread": 0,
+            "margin": 0.00776
+          },
+          "faults": {
+            "main": 391,
+            "measured": 388,
+            "spread": 0,
+            "margin": 0.00258
+          }
+        },
+        "project-list": {
+          "instructions": {
+            "main": 18896978,
+            "measured": 18419496,
+            "spread": 0.00156,
+            "margin": 0.00311
+          },
+          "allocs": {
+            "main": 1117,
+            "measured": 694,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2113968,
+            "measured": 2097584,
+            "spread": 0,
+            "margin": 0.00782
+          },
+          "faults": {
+            "main": 389,
+            "measured": 386,
+            "spread": 0,
+            "margin": 0.0026
+          }
+        },
+        "unknown": {
+          "instructions": {
+            "main": 17454698,
+            "measured": 16724381,
+            "spread": 0.0008,
+            "margin": 0.00159
+          },
+          "allocs": {
+            "main": 645,
+            "measured": 108,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2015664,
+            "measured": 1933744,
+            "spread": 0,
+            "margin": 0.00848
+          },
+          "faults": {
+            "main": 336,
+            "measured": 316,
+            "spread": 0,
+            "margin": 0.00317
+          }
+        },
+        "binary": {
+          "bytes": {
+            "main": 4686530,
+            "measured": 4790722,
+            "spread": 0,
+            "margin": 0.001
+          }
+        }
       }
     },
-    "issue-view-help": {
-      "footprint": {
-        "main": 4801160,
-        "measured": 4833976,
-        "error": 0.0068
-      }
-    },
-    "unknown": {
-      "footprint": {
-        "main": 4817544,
-        "measured": 4817568,
-        "error": 0.0102
-      }
-    },
-    "team-list": {
-      "footprint": {
-        "main": 5145248,
-        "measured": 5145272,
-        "error": 0.0032
-      }
-    },
-    "project-list": {
-      "footprint": {
-        "main": 5128864,
-        "measured": 5145272,
-        "error": 0.0064
-      }
-    },
-    "issue-create": {
-      "footprint": {
-        "main": 5341880,
-        "measured": 5358216,
-        "error": 0.0092
-      }
-    }
-  },
-  "native": {
-    "project-list": {
-      "faults": {
-        "main": 387,
-        "measured": 388,
-        "error": 0
-      }
-    },
-    "issue-list": {
-      "faults": {
-        "main": 428,
-        "measured": 422,
-        "error": 0
-      }
-    },
-    "issue-list-text": {
-      "faults": {
-        "main": 418,
-        "measured": 420,
-        "error": 0
-      }
-    },
-    "issue-create": {
-      "faults": {
-        "main": 407,
-        "measured": 416,
-        "error": 0
-      }
-    },
-    "issue-comment": {
-      "faults": {
-        "main": 391,
-        "measured": 396,
-        "error": 0
-      }
-    },
-    "issue-start-dry": {
-      "faults": {
-        "main": 458,
-        "measured": 449,
-        "error": 0.0067
+    "33fea08dd8": {
+      "go": {
+        "version": {
+          "instructions": {
+            "main": 38939554,
+            "measured": 38463729,
+            "spread": 0.00213,
+            "margin": 0.00425
+          },
+          "allocs": {
+            "main": 677,
+            "measured": 535,
+            "spread": 0,
+            "margin": 0.00187
+          },
+          "footprint": {
+            "main": 4440736,
+            "measured": 4424328,
+            "spread": 0.00371,
+            "margin": 0.00741
+          },
+          "faults": {
+            "main": 878,
+            "measured": 850,
+            "spread": 0.00118,
+            "margin": 0.00236
+          }
+        },
+        "help": {
+          "instructions": {
+            "main": 38979527,
+            "measured": 38529317,
+            "spread": 0.00174,
+            "margin": 0.00347
+          },
+          "allocs": {
+            "main": 702,
+            "measured": 552,
+            "spread": 0,
+            "margin": 0.00182
+          },
+          "footprint": {
+            "main": 4457096,
+            "measured": 4457096,
+            "spread": 0.00369,
+            "margin": 0.00737
+          },
+          "faults": {
+            "main": 878,
+            "measured": 856,
+            "spread": 0.00117,
+            "margin": 0.00234
+          }
+        },
+        "issue-view-help": {
+          "instructions": {
+            "main": 39034732,
+            "measured": 38617424,
+            "spread": 0.00127,
+            "margin": 0.003
+          },
+          "allocs": {
+            "main": 793,
+            "measured": 567,
+            "spread": 0,
+            "margin": 0.00177
+          },
+          "footprint": {
+            "main": 4473480,
+            "measured": 4457096,
+            "spread": 0.00368,
+            "margin": 0.00736
+          },
+          "faults": {
+            "main": 879,
+            "measured": 862,
+            "spread": 0.00117,
+            "margin": 0.00233
+          }
+        },
+        "issue-list": {
+          "instructions": {
+            "main": 42311061,
+            "measured": 42542208,
+            "spread": 0.00105,
+            "margin": 0.003
+          },
+          "allocs": {
+            "main": 1738,
+            "measured": 1129,
+            "spread": 0,
+            "margin": 0.00089
+          },
+          "footprint": {
+            "main": 5046920,
+            "measured": 5030536,
+            "spread": 0.00326,
+            "margin": 0.00652
+          },
+          "faults": {
+            "main": 988,
+            "measured": 989,
+            "spread": 0.00203,
+            "margin": 0.00405
+          }
+        },
+        "issue-list-text": {
+          "instructions": {
+            "main": 42134280,
+            "measured": 42111912,
+            "spread": 0.00225,
+            "margin": 0.0045
+          },
+          "allocs": {
+            "main": 1871,
+            "measured": 1054,
+            "spread": 0,
+            "margin": 0.00095
+          },
+          "footprint": {
+            "main": 4948616,
+            "measured": 4899464,
+            "spread": 0.00669,
+            "margin": 0.01338
+          },
+          "faults": {
+            "main": 979,
+            "measured": 979,
+            "spread": 0.00205,
+            "margin": 0.00409
+          }
+        },
+        "issue-view-text": {
+          "instructions": {
+            "main": 67007070,
+            "measured": 46484878,
+            "spread": 0.00163,
+            "margin": 0.00325
+          },
+          "allocs": {
+            "main": 24931,
+            "measured": 1868,
+            "spread": 0,
+            "margin": 0.00054
+          },
+          "footprint": {
+            "main": 9241224,
+            "measured": 6079136,
+            "spread": 0.0027,
+            "margin": 0.0054
+          },
+          "faults": {
+            "main": 1253,
+            "measured": 1057,
+            "spread": 0.0019,
+            "margin": 0.00379
+          }
+        },
+        "issue-view": {
+          "instructions": {
+            "main": 69060344,
+            "measured": 48134503,
+            "spread": 0.00225,
+            "margin": 0.0045
+          },
+          "allocs": {
+            "main": 24828,
+            "measured": 1764,
+            "spread": 0,
+            "margin": 0.00057
+          },
+          "footprint": {
+            "main": 9634464,
+            "measured": 6488712,
+            "spread": 0.00506,
+            "margin": 0.01011
+          },
+          "faults": {
+            "main": 1280,
+            "measured": 1087,
+            "spread": 0.00184,
+            "margin": 0.00368
+          }
+        },
+        "issue-create": {
+          "instructions": {
+            "main": 40862133,
+            "measured": 40841548,
+            "spread": 0.00145,
+            "margin": 0.003
+          },
+          "allocs": {
+            "main": 1252,
+            "measured": 1113,
+            "spread": 0,
+            "margin": 0.0009
+          },
+          "footprint": {
+            "main": 4670088,
+            "measured": 4637320,
+            "spread": 0.00707,
+            "margin": 0.01414
+          },
+          "faults": {
+            "main": 970,
+            "measured": 964,
+            "spread": 0.00104,
+            "margin": 0.00208
+          }
+        },
+        "issue-comment": {
+          "instructions": {
+            "main": 40366631,
+            "measured": 40309970,
+            "spread": 0.00191,
+            "margin": 0.00381
+          },
+          "allocs": {
+            "main": 1081,
+            "measured": 933,
+            "spread": 0,
+            "margin": 0.00108
+          },
+          "footprint": {
+            "main": 4604552,
+            "measured": 4571808,
+            "spread": 0.00717,
+            "margin": 0.01433
+          },
+          "faults": {
+            "main": 961,
+            "measured": 953,
+            "spread": 0.00105,
+            "margin": 0.0021
+          }
+        },
+        "issue-start-dry": {
+          "instructions": {
+            "main": 56073807,
+            "measured": 43492138,
+            "spread": 0.00105,
+            "margin": 0.003
+          },
+          "allocs": {
+            "main": 16116,
+            "measured": 1154,
+            "spread": 0,
+            "margin": 0.00087
+          },
+          "footprint": {
+            "main": 7275168,
+            "measured": 5177992,
+            "spread": 0.00317,
+            "margin": 0.00633
+          },
+          "faults": {
+            "main": 1135,
+            "measured": 1002,
+            "spread": 0.001,
+            "margin": 0.002
+          }
+        },
+        "api-graphql": {
+          "instructions": {
+            "main": 210020341,
+            "measured": 78664878,
+            "spread": 0.00171,
+            "margin": 0.00342
+          },
+          "allocs": {
+            "main": 159966,
+            "measured": 1264,
+            "spread": 0,
+            "margin": 0.0008
+          },
+          "footprint": {
+            "main": 32080544,
+            "measured": 11682464,
+            "spread": 0.00281,
+            "margin": 0.00561
+          },
+          "faults": {
+            "main": 2634,
+            "measured": 1384,
+            "spread": 0.00145,
+            "margin": 0.0029
+          }
+        },
+        "api-graphql-plain": {
+          "instructions": {
+            "main": 101323478,
+            "measured": 65019821,
+            "spread": 0.00091,
+            "margin": 0.003
+          },
+          "allocs": {
+            "main": 15188,
+            "measured": 1044,
+            "spread": 0,
+            "margin": 0.00096
+          },
+          "footprint": {
+            "main": 17744568,
+            "measured": 5767840,
+            "spread": 0.00285,
+            "margin": 0.00569
+          },
+          "faults": {
+            "main": 1757,
+            "measured": 1024,
+            "spread": 0.00098,
+            "margin": 0.00196
+          }
+        },
+        "team-list": {
+          "instructions": {
+            "main": 40332276,
+            "measured": 40347500,
+            "spread": 0.00105,
+            "margin": 0.003
+          },
+          "allocs": {
+            "main": 1025,
+            "measured": 910,
+            "spread": 0,
+            "margin": 0.0011
+          },
+          "footprint": {
+            "main": 4604528,
+            "measured": 4588168,
+            "spread": 0.00715,
+            "margin": 0.01429
+          },
+          "faults": {
+            "main": 957,
+            "measured": 953,
+            "spread": 0.0021,
+            "margin": 0.0042
+          }
+        },
+        "project-list": {
+          "instructions": {
+            "main": 40352780,
+            "measured": 40399986,
+            "spread": 0.00156,
+            "margin": 0.00311
+          },
+          "allocs": {
+            "main": 1026,
+            "measured": 922,
+            "spread": 0,
+            "margin": 0.00109
+          },
+          "footprint": {
+            "main": 4604576,
+            "measured": 4620936,
+            "spread": 0.0071,
+            "margin": 0.01419
+          },
+          "faults": {
+            "main": 959,
+            "measured": 958,
+            "spread": 0.00105,
+            "margin": 0.00209
+          }
+        },
+        "unknown": {
+          "instructions": {
+            "main": 39064483,
+            "measured": 38572615,
+            "spread": 0.00168,
+            "margin": 0.00336
+          },
+          "allocs": {
+            "main": 849,
+            "measured": 571,
+            "spread": 0,
+            "margin": 0.00176
+          },
+          "footprint": {
+            "main": 4457120,
+            "measured": 4457096,
+            "spread": 0.00368,
+            "margin": 0.00736
+          },
+          "faults": {
+            "main": 880,
+            "measured": 858,
+            "spread": 0.00234,
+            "margin": 0.00467
+          }
+        },
+        "binary": {
+          "bytes": {
+            "main": 8959554,
+            "measured": 9177666,
+            "spread": 0,
+            "margin": 0.001
+          }
+        }
+      },
+      "native": {
+        "version": {
+          "instructions": {
+            "main": 17159332,
+            "measured": 16473380,
+            "spread": 0.0009,
+            "margin": 0.0018
+          },
+          "allocs": {
+            "main": 314,
+            "measured": 39,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 1999280,
+            "measured": 1917360,
+            "spread": 0,
+            "margin": 0.00855
+          },
+          "faults": {
+            "main": 337,
+            "measured": 294,
+            "spread": 0,
+            "margin": 0.00341
+          }
+        },
+        "help": {
+          "instructions": {
+            "main": 17238946,
+            "measured": 16673050,
+            "spread": 0.00068,
+            "margin": 0.00135
+          },
+          "allocs": {
+            "main": 398,
+            "measured": 72,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2015664,
+            "measured": 1950128,
+            "spread": 0,
+            "margin": 0.00841
+          },
+          "faults": {
+            "main": 341,
+            "measured": 318,
+            "spread": 0,
+            "margin": 0.00315
+          }
+        },
+        "issue-view-help": {
+          "instructions": {
+            "main": 17285663,
+            "measured": 16740223,
+            "spread": 0.00044,
+            "margin": 0.001
+          },
+          "allocs": {
+            "main": 443,
+            "measured": 99,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2015664,
+            "measured": 1982896,
+            "spread": 0,
+            "margin": 0.00827
+          },
+          "faults": {
+            "main": 341,
+            "measured": 323,
+            "spread": 0,
+            "margin": 0.0031
+          }
+        },
+        "issue-list": {
+          "instructions": {
+            "main": 44158668,
+            "measured": 29759359,
+            "spread": 0.0046,
+            "margin": 0.00919
+          },
+          "allocs": {
+            "main": 7594,
+            "measured": 1878,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2523568,
+            "measured": 2343344,
+            "spread": 0,
+            "margin": 0.007
+          },
+          "faults": {
+            "main": 433,
+            "measured": 422,
+            "spread": 0,
+            "margin": 0.00237
+          }
+        },
+        "issue-list-text": {
+          "instructions": {
+            "main": 34364714,
+            "measured": 26762540,
+            "spread": 0.00052,
+            "margin": 0.00104
+          },
+          "allocs": {
+            "main": 5398,
+            "measured": 1904,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2343344,
+            "measured": 2326960,
+            "spread": 0,
+            "margin": 0.00705
+          },
+          "faults": {
+            "main": 420,
+            "measured": 418,
+            "spread": 0,
+            "margin": 0.0024
+          }
+        },
+        "issue-view-text": {
+          "instructions": {
+            "main": 187979980,
+            "measured": 46435731,
+            "spread": 0.00047,
+            "margin": 0.001
+          },
+          "allocs": {
+            "main": 88696,
+            "measured": 6596,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 3342768,
+            "measured": 3146160,
+            "spread": 0.02604,
+            "margin": 0.05208
+          },
+          "faults": {
+            "main": 492,
+            "measured": 487,
+            "spread": 0.01027,
+            "margin": 0.02054
+          }
+        },
+        "issue-view": {
+          "instructions": {
+            "main": 262197158,
+            "measured": 59396760,
+            "spread": 0.00025,
+            "margin": 0.001
+          },
+          "allocs": {
+            "main": 95729,
+            "measured": 9935,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 4178352,
+            "measured": 3391920,
+            "spread": 0,
+            "margin": 0.00484
+          },
+          "faults": {
+            "main": 544,
+            "measured": 501,
+            "spread": 0,
+            "margin": 0.002
+          }
+        },
+        "issue-create": {
+          "instructions": {
+            "main": 19836977,
+            "measured": 19488622,
+            "spread": 0.00081,
+            "margin": 0.00161
+          },
+          "allocs": {
+            "main": 1344,
+            "measured": 1053,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2113968,
+            "measured": 2113968,
+            "spread": 0,
+            "margin": 0.00776
+          },
+          "faults": {
+            "main": 414,
+            "measured": 418,
+            "spread": 0,
+            "margin": 0.0024
+          }
+        },
+        "issue-comment": {
+          "instructions": {
+            "main": 18531581,
+            "measured": 18366651,
+            "spread": 0.00058,
+            "margin": 0.00116
+          },
+          "allocs": {
+            "main": 826,
+            "measured": 619,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2097584,
+            "measured": 2097584,
+            "spread": 0,
+            "margin": 0.00782
+          },
+          "faults": {
+            "main": 396,
+            "measured": 396,
+            "spread": 0,
+            "margin": 0.00253
+          }
+        },
+        "issue-start-dry": {
+          "instructions": {
+            "main": 107877160,
+            "measured": 33636193,
+            "spread": 0.00039,
+            "margin": 0.001
+          },
+          "allocs": {
+            "main": 56564,
+            "measured": 3902,
+            "spread": 0.00052,
+            "margin": 0.00103
+          },
+          "footprint": {
+            "main": 2933168,
+            "measured": 2703792,
+            "spread": 0,
+            "margin": 0.00606
+          },
+          "faults": {
+            "main": 459,
+            "measured": 448,
+            "spread": 0,
+            "margin": 0.00224
+          }
+        },
+        "api-graphql": {
+          "instructions": {
+            "main": 980639191,
+            "measured": 128043899,
+            "spread": 0.00021,
+            "margin": 0.001
+          },
+          "allocs": {
+            "main": 610294,
+            "measured": 9284,
+            "spread": 0.00011,
+            "margin": 0.00022
+          },
+          "footprint": {
+            "main": 9355696,
+            "measured": 5521840,
+            "spread": 0,
+            "margin": 0.00297
+          },
+          "faults": {
+            "main": 832,
+            "measured": 597,
+            "spread": 0,
+            "margin": 0.00168
+          }
+        },
+        "api-graphql-plain": {
+          "instructions": {
+            "main": 419629061,
+            "measured": 105608546,
+            "spread": 0.00022,
+            "margin": 0.001
+          },
+          "allocs": {
+            "main": 76944,
+            "measured": 702,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 9388464,
+            "measured": 5489072,
+            "spread": 0.02089,
+            "margin": 0.04178
+          },
+          "faults": {
+            "main": 834,
+            "measured": 595,
+            "spread": 0.01345,
+            "margin": 0.0269
+          }
+        },
+        "team-list": {
+          "instructions": {
+            "main": 18559502,
+            "measured": 18241929,
+            "spread": 0.0009,
+            "margin": 0.00179
+          },
+          "allocs": {
+            "main": 810,
+            "measured": 570,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2113968,
+            "measured": 2113968,
+            "spread": 0.00777,
+            "margin": 0.01553
+          },
+          "faults": {
+            "main": 395,
+            "measured": 386,
+            "spread": 0,
+            "margin": 0.0026
+          }
+        },
+        "project-list": {
+          "instructions": {
+            "main": 18683133,
+            "measured": 18329968,
+            "spread": 0.0009,
+            "margin": 0.00179
+          },
+          "allocs": {
+            "main": 871,
+            "measured": 583,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2113968,
+            "measured": 2097584,
+            "spread": 0,
+            "margin": 0.00782
+          },
+          "faults": {
+            "main": 392,
+            "measured": 387,
+            "spread": 0,
+            "margin": 0.00259
+          }
+        },
+        "unknown": {
+          "instructions": {
+            "main": 17419046,
+            "measured": 16729483,
+            "spread": 0.00058,
+            "margin": 0.00115
+          },
+          "allocs": {
+            "main": 619,
+            "measured": 106,
+            "spread": 0,
+            "margin": 0
+          },
+          "footprint": {
+            "main": 2015664,
+            "measured": 1933744,
+            "spread": 0,
+            "margin": 0.00848
+          },
+          "faults": {
+            "main": 342,
+            "measured": 317,
+            "spread": 0,
+            "margin": 0.00316
+          }
+        },
+        "binary": {
+          "bytes": {
+            "main": 4703074,
+            "measured": 4807282,
+            "spread": 0,
+            "margin": 0.001
+          }
+        }
       }
     }
   }

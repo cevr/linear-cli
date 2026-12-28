@@ -139,3 +139,16 @@ export const serve = (kind: Server) =>
   kind === "world"
     ? fakeLinear(benchWorld())
     : fakeLinear(world(1), "none", 0, undefined, kind === "plain" ? plainMegabyte() : megabyte());
+
+/** The whole environment of a command in the directory cwd. */
+export function environment(fake: ReturnType<typeof serve>, cwd: string) {
+  return {
+    PATH: "/usr/bin:/bin",
+    HOME: cwd,
+    LINEAR_PARITY_ORIGIN: fake.origin,
+    LINEAR_PARITY_STORAGE_ORIGIN: fake.storageOrigin,
+    LINEAR_API_KEY: "pilot-test-token",
+    NO_COLOR: "1",
+    TZ: "UTC",
+  };
+}
