@@ -40,16 +40,18 @@ deleted when std lands.** Native `issue view`: the writer took it from 122.8 to 
 
 ## A client that does not give up: `client-deadline`
 
-Class std. `bun bench/rows/client-deadline/run.ts` makes one request to a loopback server that accepts and never answers, or sends the head and half the body and holds. The limit is 5 s, set in one of two ways: `timeout.After` around the send, as linear does, or the client's own three `http.Limits` alone. Expected in every case: exit 1 after about 5 s, and with `timeout.After` the text "Error: The operation timed out.". Each was run once and killed at 20 s.
+One defect of the native runtime, and one change asked of std. `bun bench/rows/client-deadline/run.ts` makes one request to a loopback server that accepts and never answers, or that sends the head and half the body and holds. The limit is 5 s, set in one of two ways. A run still waiting at 20 s is killed.
 
-| Server         | Limit           | Native         | Go route                        |
-| -------------- | --------------- | -------------- | ------------------------------- |
-| never answers  | `timeout.After` | killed at 20 s | exit 1 after 5.1 s, as expected |
-| never answers  | `http.Limits`   | killed at 20 s | killed at 20 s                  |
-| stops mid-body | `timeout.After` | killed at 20 s | exit 1 after 5.0 s, as expected |
-| stops mid-body | `http.Limits`   | killed at 20 s | killed at 20 s                  |
+| Server         | Limit                                      | Native                 | Go route               |
+| -------------- | ------------------------------------------ | ---------------------- | ---------------------- |
+| never answers  | `timeout.After` around the send, as linear | killed: **the defect** | exit 1 after about 5 s |
+| stops mid-body | the same                                   | killed: **the defect** | exit 1 after about 5 s |
+| never answers  | the client's `http.Limits` alone           | killed, as documented  | killed, as documented  |
+| stops mid-body | the same                                   | killed, as documented  | killed, as documented  |
 
-So `http.Limits` bounds neither client's wait, and on the native route `timeout.After` does not end the send either. The native linear, main's too, therefore waits on such a server past its limit. What would do: the client arms its limits, and a blocked native send ends when its scope does.
+**The defect (class runtime).** std says that the caller's scope is a client's only time limit. On the Go route that holds: `timeout.After` ends the program with "Error: The operation timed out.". On the native route it does not end a send that is blocked, so there is no way to give up at all. A native linear, from before the climbs too, waits on such a server for as long as the server likes. Wanted: a blocked native send ends when its scope does.
+
+**The change asked for (class std).** `http.Limits` has three times, and std documents that `NewClient` and `NewNet` use only its byte budgets; the times are for `Serve`. So the other four kills are no defect. Wanted: a client that is given `IdleTimeout`, `ReadHeaderTimeout` and `ReadBodyTimeout` arms them, and a send past one fails with a reason that says which. A command line tool needs it because nobody watches over it: in a script or a CI job a silent server holds the whole job, and a program that filled in three times and got none has no sign of it. If the client is not to have them, a client's limits should be a type without the three fields.
 
 ## Lint rules, in words
 
