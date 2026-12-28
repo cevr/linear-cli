@@ -9,10 +9,11 @@
 // --steady gives Go one thread. Its collector otherwise keeps every idle thread busy, and how many
 // are idle is the machine's load: the same build costs 69 or 72 M instructions. --budget implies it.
 // --budget holds every build not named main to that route's rows of bench/budgets.json: exit 1
-// above one. It compares "low", the tenth percentile of the runs: other load on the machine only
-// adds to a count, so the low end stays where it is. Now and then a load lifts every run of a minute,
-// by up to 1.3%. So a command over a budget is measured again, up to three times, and its lowest
-// "low" is what counts: a cost of the build's own is there every time.
+// above one. It compares "low": the least instructions of any run, and the tenth percentile of the
+// other counts. Other load on the machine only adds instructions (interrupts, page faults, cache
+// refills), so the least is nearest to the build's own cost, which is there every time. A load can
+// lift every run of a minute, so a command over a budget is measured again, up to four times, and
+// its lowest "low" is what counts. --json keeps the instructions of every run in "all".
 // Each build runs from a copy at a path of one length and depth, because the system looks up every
 // folder on the way to a program: 20 bytes and two folders more cost --version 0.2%.
 import { spawnSync } from "node:child_process";
@@ -72,7 +73,8 @@ export const metrics = [
 type Run = Record<(typeof metrics)[number] | "exit", number>;
 const sorted = (values: number[]) => values.toSorted((a, b) => a - b);
 const middle = (values: number[]) => sorted(values)[values.length >> 1]!;
-const low = (values: number[]) => sorted(values)[Math.floor(values.length / 10)]!;
+const low = (metric: string, values: number[]) =>
+  sorted(values)[metric === "instructions" ? 0 : Math.floor(values.length / 10)]!;
 function error(values: number[]) {
   const half = (odd: number) => middle(values.filter((_, i) => i % 2 === odd));
   const s = sorted(values);
@@ -88,7 +90,7 @@ type Lane = {
   args: string[];
   exit: number;
 };
-type Row = Record<string, number | string | Record<string, number>>;
+type Row = Record<string, number | string | number[] | Record<string, number>>;
 
 type Placed = Lane & { env: Record<string, string>; cwd: string };
 
@@ -117,7 +119,16 @@ async function measure(groups: Placed[][]) {
     lanes.map((all) => ({
       ...Object.fromEntries(metrics.map((m) => [m, middle(all.map((r) => r[m]))])),
       error: Object.fromEntries(metrics.map((m) => [m, error(all.map((r) => r[m]))])),
-      low: Object.fromEntries(metrics.map((m) => [m, low(all.map((r) => r[m]))])),
+      low: Object.fromEntries(
+        metrics.map((m) => [
+          m,
+          low(
+            m,
+            all.map((r) => r[m]),
+          ),
+        ]),
+      ),
+      all: all.map((r) => r.instructions),
     })),
   );
 }
@@ -225,6 +236,7 @@ if (route) {
         const kept = out[name]![lane.name]!.low as Record<string, number>;
         for (const [metric, value] of Object.entries(anew[at]![i]!.low))
           kept[metric] = Math.min(kept[metric]!, value);
+        (out[name]![lane.name]!.all as number[]).push(...(anew[at]![i]!.all as number[]));
         const counted = await allocations(lane);
         const row = out[name]![lane.name]!;
         if (Number(counted.allocs) < Number(row.allocs)) Object.assign(row, counted);
@@ -243,7 +255,7 @@ for (const [command, rows] of Object.entries(out)) {
   console.log(command);
   console.table(
     Object.fromEntries(
-      Object.entries(rows).map(([name, { error: off, digest: _, low: __, ...row }]) => [
+      Object.entries(rows).map(([name, { error: off, digest: _, low: __, all: ___, ...row }]) => [
         name,
         {
           ...row,

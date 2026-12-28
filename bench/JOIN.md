@@ -174,8 +174,12 @@ What each pays for:
 allocations, peak, page faults and the size of the program. An Ergo without a budget is refused: measure one with
 `bench/budgets.ts`.
 
-- What is compared is the tenth percentile of the runs with Go on one thread, because other load only adds to a count. A
-  command over its budget is measured again, up to three times.
+- Instructions are judged by the minimum of the runs, 20 of them, with Go on one thread: other load only adds to them
+  (interrupts, page faults, cache refills), so the least is nearest to the build's own cost. The other counts are judged by
+  their tenth percentile. A command over its budget is measured again, up to four times, and its lowest counts, so the
+  minimum is of up to 100 runs.
+- The limits for instructions were measured by the tenth percentile and did not move with the change to the minimum. In five
+  series of an earlier build the minimum was 0.02 to 0.14% below the tenth percentile, so a rise has that much more room.
 - `measured` is the median of 20 series, taken with other load on the machine. `spread` is the farthest series from it,
   and `margin` twice that, or a floor where the spread is less. Both stand in every row.
 - The Go budgets before these held a median with all threads. The unchanged head failed them 2 times in 10. They moved to
