@@ -82,20 +82,22 @@ func issueCommands(args []string) commandline.Command {
 // issueNamed is the one command that a line names right after its group, or all of them.
 func issueNamed(args []string) []commandline.Command {
 	let word = if len(args) > 1 && args[0] == "issue" { args[1] } else { "" }
-	if word == "list" { return []commandline.Command{issueListCommand()} }
+	if word == "list" { return issueListCommands() }
 	if word == "view" { return []commandline.Command{issueViewCommand()} }
 	if word == "start" { return []commandline.Command{issueStartCommand()} }
 	if word == "create" { return []commandline.Command{issueCreateCommand()} }
 	if word == "comment" { return []commandline.Command{issueCommentCommand()} }
 	if word == "files" { return []commandline.Command{issueFilesCommand()} }
-	[]commandline.Command{issueListCommand(), issueViewCommand(), issueStartCommand(), issueCreateCommand(), issueCommentCommand(), issueFilesCommand()}
+	issueListCommands().Append(issueViewCommand()).Append(issueStartCommand()).Append(issueCreateCommand()).Append(issueCommentCommand()).Append(issueFilesCommand())
 }
 
-func issueListCommand() commandline.Command {
-	commandline.Command{Name: "list", Effect: commandline.Reads, About: "List issues assigned to the authenticated user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{stateFlag, limitFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
-		commandline.Example{About: "List assigned issues as JSON", Line: "linear issue list --json"},
-		commandline.Example{About: "List up to ten started issues", Line: "linear issue list --state started --limit 10 --json"},
-	}}
+func issueListCommands() []commandline.Command {
+	[]commandline.Command{
+		commandline.Command{Name: "list", Effect: commandline.Reads, About: "List issues assigned to the authenticated user", Hint: "", Arguments: []commandline.Argument{}, Flags: []commandline.Flag{stateFlag, limitFlag, asJson}, Commands: []commandline.Command{}, Examples: []commandline.Example{
+			commandline.Example{About: "List assigned issues as JSON", Line: "linear issue list --json"},
+			commandline.Example{About: "List up to ten started issues", Line: "linear issue list --state started --limit 10 --json"},
+		}},
+	}
 }
 
 func issueViewCommand() commandline.Command {
