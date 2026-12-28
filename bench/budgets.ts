@@ -5,6 +5,9 @@
 // is the median of the series, "spread" the farthest one was from it, and "margin" what a build may
 // be above it: twice the spread, and no less than `least`. A row whose limit would rise is named.
 // The size of the program is no command's: its row is "binary".
+// No limit may be above the first budgets', which budgets-base.json keeps: a new measure is capped
+// at them, budgetFor refuses a file that breaks this, and `bun bench/budgets.ts --check` names each
+// limit that does, exit 1. A margin below 0 is such a cap: the build that was measured is over.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,8 +44,45 @@ const read = (): File => JSON.parse(readFileSync(file, "utf8")) as File;
 const cost = (row: Row, count: Count) => Number(row.low?.[count] ?? row[count]);
 const limit = (held: Held) => held.measured * (1 + held.margin);
 
+type First = Record<string, Partial<Record<Count, { measured: number; error: number }>>>;
+const base = JSON.parse(readFileSync(join(import.meta.dir, "budgets-base.json"), "utf8")) as Record<
+  Route,
+  First
+>;
+/** The limit of the first budgets. Each count is a whole number, so a limit is one too. */
+function baseLimit(route: Route, command: string, count: Count): number | undefined {
+  const first = base[route][command]?.[count];
+  return first && Math.floor(first.measured * (1 + first.error));
+}
+
+/** The row with its limit no higher than the first budgets'. */
+export function capped(route: Route, command: string, count: Count, held: Held): Held {
+  const most = baseLimit(route, command, count);
+  if (most === undefined || Math.floor(limit(held)) <= most) return held;
+  return { ...held, margin: Math.ceil((most / held.measured - 1) * 1e9) / 1e9 };
+}
+
+/** One line for each limit that is above the first budgets', or gone. */
+export function raised({ ergo }: File): string[] {
+  const lines: string[] = [];
+  for (const [commit, budget] of Object.entries(ergo))
+    for (const route of ["go", "native"] as const)
+      for (const [command, row] of Object.entries(base[route]))
+        for (const count of Object.keys(row) as Count[]) {
+          const most = baseLimit(route, command, count)!;
+          const held = budget[route]?.[command]?.[count];
+          const now = held ? Math.floor(limit(held)) : "none";
+          if (now === "none" || now > most)
+            lines.push(`RAISED ${commit} ${route} ${command} ${count}: limit ${now}, base ${most}`);
+        }
+  return lines;
+}
+
 export function budgetFor(route: string): Rows {
-  const { ergo } = read();
+  const book = read();
+  const higher = raised(book);
+  if (higher.length > 0) throw new Error(higher.join("\n"));
+  const { ergo } = book;
   const rows = ergo[toolchain()]?.[route];
   if (!rows)
     throw new Error(
@@ -75,7 +115,14 @@ export function over(budget: Rows, build: string, seen: Seen): string[] {
   return lines;
 }
 
-if (import.meta.main) {
+function check() {
+  const higher = raised(read());
+  for (const line of higher) console.log(line);
+  if (higher.length > 0) process.exitCode = 1;
+  else console.log("no limit is above the first budgets'");
+}
+
+function measure() {
   const option = (name: string, or: string) =>
     process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? or;
   const route = option("route", "");
@@ -108,12 +155,12 @@ if (import.meta.main) {
       const spread = Math.max(...of("head").map((v) => Math.abs(v - measured))) / measured;
       const margin = Math.max(2 * spread, least[route][count](measured));
       const short = (share: number) => Math.ceil(share * 1e5 - 1e-6) / 1e5;
-      const held = {
+      const held = capped(route, command, count, {
         main: middle(of("main")),
         measured,
         spread: short(spread),
         margin: short(margin),
-      };
+      });
       const was = old?.[command]?.[count];
       if (was && limit(held) > limit(was))
         console.log(
@@ -124,4 +171,9 @@ if (import.meta.main) {
   }
   (book.ergo[toolchain()] ??= {})[route] = rows;
   writeFileSync(file, JSON.stringify(book, null, 1) + "\n");
+}
+
+if (import.meta.main) {
+  if (process.argv.includes("--check")) check();
+  else measure();
 }

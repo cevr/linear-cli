@@ -504,7 +504,7 @@
             "main": 430,
             "measured": 422,
             "spread": 0,
-            "margin": 0.00237
+            "margin": 0
           }
         },
         "issue-list-text": {
@@ -1306,7 +1306,7 @@
             "main": 433,
             "measured": 422,
             "spread": 0,
-            "margin": 0.00237
+            "margin": 0
           }
         },
         "issue-list-text": {
@@ -1410,7 +1410,7 @@
             "main": 414,
             "measured": 418,
             "spread": 0,
-            "margin": 0.0024
+            "margin": -0.004784688
           }
         },
         "issue-comment": {
@@ -1436,7 +1436,7 @@
             "main": 396,
             "measured": 396,
             "spread": 0,
-            "margin": 0.00253
+            "margin": 0
           }
         },
         "issue-start-dry": {

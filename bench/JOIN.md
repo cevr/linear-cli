@@ -181,7 +181,18 @@ allocations, peak, page faults and the size of the program. An Ergo without a bu
 - The limits for instructions were measured by the tenth percentile and did not move with the change to the minimum. In five
   series of an earlier build the minimum was 0.02 to 0.14% below the tenth percentile, so a rise has that much more room.
 - `measured` is the median of 20 series, taken with other load on the machine. `spread` is the farthest series from it,
-  and `margin` twice that, or a floor where the spread is less. Both stand in every row.
+  and `margin` twice that, or a floor where the spread is less, or what the first budgets leave. Both stand in every row.
+- No limit is above the first budgets' (60b814c). [budgets-base.json](budgets-base.json) keeps those, `run.ts --budget` and
+  `mutants.ts` refuse a `budgets.json` that goes above one or drops one, and `bun bench/budgets.ts --check` names each.
+  Limits are compared as whole numbers. The first budgets named no Ergo, so they bind each one. Four native limits of
+  page faults, one above by 3 and three by 1, were lowered to them: `issue list` 422 for both Ergos, and for
+  33fea08dd8 `issue create` 416 and `issue comment` 396.
+- The native rows changed measure too. Before, they held the median of the page faults of six commands. Now each count but
+  instructions is judged by its tenth percentile, which is never above the median, and instructions, which had no native
+  budget, by their minimum.
+- **Over budget: native `issue create` with 33fea08dd8.** The head takes 418 page faults and the limit is 416, so
+  `run.ts --budget=native` exits 1 there. Main takes 414 with that Ergo and 409 with the pinned one, and the head 414 with the
+  pinned one: the climbs and the newer Ergo each add 4 or 5. The limit stays, so the row's margin is below 0.
 - The Go budgets before these held a median with all threads. The unchanged head failed them 2 times in 10. They moved to
   the steadier count; as a share of main, three of the six peaks have a wider limit now (`team list` 2.9% above main, before
   0.3%), and each limit in bytes is lower.
@@ -195,7 +206,7 @@ All 22 are caught on at least one route. Four are caught on one route only:
 | `no-bounds-checks-in-a-word` | native        | it helps the Go route alone, by 2.4 and 3.2%, and costs the native 0.8 and 0.6% of the two large answers; without it the Go route falls behind Neon's again on the escape-free one |
 | `one-group-for-a-line`       | Go            | one allocation, which is the margin; native finds it in 7 rows                                                                                                                     |
 | `words-read-in-place`        | Go            | no allocation less there; native finds it in 4 rows                                                                                                                                |
-| `env-path-joined-once`       | Go            | no allocation less, and instructions within their spread; native finds it in 7 rows                                                                                                |
+| `env-path-joined-once`       | Go            | no allocation less, and instructions within their spread; native finds it in 6 rows                                                                                                |
 
 [DISTANCE.md](DISTANCE.md) has main against the head by command and dimension.
 
