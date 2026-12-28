@@ -72,6 +72,8 @@ let classes = "\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\
 // it is: a quote, a backslash, a control character, or one past ASCII. It reads eight
 // bytes at a time. Each mask is exact up to its first marked byte, which is all it needs.
 func PlainEnd(s string, start int) int {
+	// start is never negative; said here, Go's compiler leaves out the bounds checks of a word.
+	if start < 0 { return 0 }
 	let mut i = start
 	// Most runs are short: a look at a table costs less than a word for them.
 	let short = if start+24 < len(s) { start + 24 } else { len(s) }
@@ -245,6 +247,10 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 					isKey = false
 					i = i + 2
 					continue
+				} else if depth > 1 && i < n && part[i] == ':' {
+					at = value
+					i = i + 1
+					continue
 				} else {
 					at = colon
 					if depth == 1 { to = i - 1 }
@@ -312,8 +318,14 @@ func readPart(s mut Scan, part string, last bool) fails Malformed {
 						if depth == 0 { object = !list }
 						if depth < len(lists) { lists[depth] = list } else { lists = lists.Append(list) }
 						depth = depth + 1
-						at = first
-						i = i + 1
+						if !list && i+1 < n && part[i+1] == '"' {
+							isKey = true
+							at = inString
+							i = i + 2
+						} else {
+							at = first
+							i = i + 1
+						}
 						if depth == 1 && object { from = i }
 					} else if c == ',' || c == ':' || c == ']' || c == '}' {
 						return Malformed{Reason: "an unexpected character"}
