@@ -1,5 +1,5 @@
 {
-  "note": "The first budgets, as they stood at 60b814c, frozen: their limit is measured * (1 + error), and no limit of budgets.json may be above it. bench/budgets.ts --check compares them.",
+  "note": "The first budgets, as they stood at 60b814c, frozen: their limit is measured * (1 + error), and no limit of budgets.json may be above it. \"shipped\" had none then: those are its first, of f19b9e5. bench/budgets.ts --check compares them.",
   "go": {
     "version": {
       "footprint": {
@@ -85,6 +85,103 @@
         "main": 458,
         "measured": 449,
         "error": 0.0067
+      }
+    }
+  },
+  "shipped": {
+    "version": {
+      "instructions": {
+        "main": 39394240,
+        "measured": 39044061,
+        "error": 0.0097
+      },
+      "allocs": {
+        "main": 682,
+        "measured": 535,
+        "error": 0.00187
+      },
+      "footprint": {
+        "main": 4440712,
+        "measured": 4424328,
+        "error": 0.00741
+      },
+      "faults": {
+        "main": 870,
+        "measured": 853,
+        "error": 0.00235
+      }
+    },
+    "help": {
+      "instructions": {
+        "main": 39411032,
+        "measured": 39097434,
+        "error": 0.00785
+      },
+      "allocs": {
+        "main": 707,
+        "measured": 552,
+        "error": 0.00182
+      },
+      "footprint": {
+        "main": 4457096,
+        "measured": 4473504,
+        "error": 0.00733
+      },
+      "faults": {
+        "main": 871,
+        "measured": 858,
+        "error": 0.00234
+      }
+    },
+    "issue-view-help": {
+      "instructions": {
+        "main": 39481126,
+        "measured": 39177926,
+        "error": 0.00977
+      },
+      "allocs": {
+        "main": 798,
+        "measured": 567,
+        "error": 0.00177
+      },
+      "footprint": {
+        "main": 4457120,
+        "measured": 4473480,
+        "error": 0.01464
+      },
+      "faults": {
+        "main": 871,
+        "measured": 863,
+        "error": 0.00464
+      }
+    },
+    "unknown": {
+      "instructions": {
+        "main": 39486899,
+        "measured": 39127333,
+        "error": 0.00911
+      },
+      "allocs": {
+        "main": 854,
+        "measured": 571,
+        "error": 0.00176
+      },
+      "footprint": {
+        "main": 4457120,
+        "measured": 4473480,
+        "error": 0.01464
+      },
+      "faults": {
+        "main": 872,
+        "measured": 858,
+        "error": 0.00234
+      }
+    },
+    "binary": {
+      "bytes": {
+        "main": 8974674,
+        "measured": 9209506,
+        "error": 0.001
       }
     }
   }

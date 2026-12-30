@@ -1,6 +1,9 @@
 // The budgets: for each Ergo, route and command, the most a build may cost. run.ts --budget and
 // mutants.ts hold builds to them; this file, run by itself, measures them anew:
-//   ERGO=PATH bun bench/budgets.ts main=PATH head=PATH --route=go|native [--series=20] [--runs=20]
+//   ERGO=PATH bun bench/budgets.ts main=PATH head=PATH --route=go|native|shipped [--series=20] [--runs=20]
+// "go" and "native" are the offline entry on that route. "shipped" is the entry that ships, on the
+// Go route: it alone links what `linear auth` opens the browser with, so its rows are its own and
+// no limit for the offline entry. It asks only Linear, so it has the commands that send nothing.
 // Both paths are bench/build.ts's. Each series is one run.ts, main and head interleaved. "measured"
 // is the median of the series, "spread" the farthest one was from it, and "margin" what a build may
 // be above it: twice the spread, and no less than `least`. A row whose limit would rise is named.
@@ -12,7 +15,10 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Route, toolchain } from "./build";
+import { type Budgeted, budgeted, toolchain } from "./build";
+
+/** The commands that send no request, for run.ts --only. */
+export const sendNothing = "--only=version,help,issue-view-help,unknown";
 
 const counts = ["instructions", "allocs", "footprint", "faults", "bytes"] as const;
 type Count = (typeof counts)[number];
@@ -23,14 +29,17 @@ type Row = Record<string, unknown> & { low?: Record<string, number> };
 export type Seen = Record<string, Record<string, Row>>;
 
 /** The least margin of a count. Go's scheduler makes an allocation more now and then. A footprint moves by pages of 16 KB. */
-const least: Record<Route, Record<Count, (measured: number) => number>> = {
-  go: {
-    instructions: () => 0.003,
-    allocs: (measured) => 1 / measured,
-    footprint: (measured) => 32768 / measured,
-    faults: (measured) => 2 / measured,
-    bytes: () => 0.001,
-  },
+type Least = Record<Count, (measured: number) => number>;
+const leastOfGo: Least = {
+  instructions: () => 0.003,
+  allocs: (measured) => 1 / measured,
+  footprint: (measured) => 32768 / measured,
+  faults: (measured) => 2 / measured,
+  bytes: () => 0.001,
+};
+const least: Record<Budgeted, Least> = {
+  go: leastOfGo,
+  shipped: leastOfGo,
   native: {
     instructions: () => 0.001,
     allocs: () => 0,
@@ -46,17 +55,17 @@ const limit = (held: Held) => held.measured * (1 + held.margin);
 
 type First = Record<string, Partial<Record<Count, { measured: number; error: number }>>>;
 const base = JSON.parse(readFileSync(join(import.meta.dir, "budgets-base.json"), "utf8")) as Record<
-  Route,
+  Budgeted,
   First
 >;
 /** The limit of the first budgets. Each count is a whole number, so a limit is one too. */
-function baseLimit(route: Route, command: string, count: Count): number | undefined {
+function baseLimit(route: Budgeted, command: string, count: Count): number | undefined {
   const first = base[route][command]?.[count];
   return first && Math.floor(first.measured * (1 + first.error));
 }
 
 /** The row with its limit no higher than the first budgets'. */
-export function capped(route: Route, command: string, count: Count, held: Held): Held {
+export function capped(route: Budgeted, command: string, count: Count, held: Held): Held {
   const most = baseLimit(route, command, count);
   if (most === undefined || Math.floor(limit(held)) <= most) return held;
   return { ...held, margin: Math.ceil((most / held.measured - 1) * 1e9) / 1e9 };
@@ -66,7 +75,7 @@ export function capped(route: Route, command: string, count: Count, held: Held):
 export function raised({ ergo }: File): string[] {
   const lines: string[] = [];
   for (const [commit, budget] of Object.entries(ergo))
-    for (const route of ["go", "native"] as const)
+    for (const route of budgeted.filter((r) => r !== "shipped" || r in budget))
       for (const [command, row] of Object.entries(base[route]))
         for (const count of Object.keys(row) as Count[]) {
           const most = baseLimit(route, command, count)!;
@@ -126,7 +135,8 @@ function measure() {
   const option = (name: string, or: string) =>
     process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? or;
   const route = option("route", "");
-  if (route !== "go" && route !== "native") throw new Error("--route=go|native");
+  if (route !== "go" && route !== "native" && route !== "shipped")
+    throw new Error("--route=go|native|shipped");
   const builds = process.argv.slice(2).filter((a) => /^(main|head)=/.test(a));
   if (builds.length !== 2) throw new Error("name main=PATH and head=PATH");
   const scratch = mkdtempSync(join(tmpdir(), "linear-budgets-"));
@@ -134,6 +144,7 @@ function measure() {
   for (let i = 0; i < Number(option("series", "20")); i++) {
     const json = join(scratch, "series.json");
     const args = [join(import.meta.dir, "run.ts"), ...builds, `--json=${json}`, "--steady"];
+    if (route === "shipped") args.push(sendNothing);
     const done = spawnSync("bun", [...args, `--runs=${option("runs", "20")}`], {
       encoding: "utf8",
     });

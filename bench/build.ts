@@ -1,26 +1,22 @@
 // Builds the offline entry of a checkout for the bench: PATH, and beside it what counts its
 // allocations: PATH.counted on the Go route (the same program with a hook at its exit),
 // PATH.heap on the native one (a library that reads the runtime's own counters, heap.c).
-//   bun bench/build.ts PATH [--root=CHECKOUT] [--route=go|native]
+//   bun bench/build.ts PATH [--root=CHECKOUT] [--route=go|native|shipped]
+// --route=shipped builds the entry that ships (ergo/cmd/linear) on the Go route, and counts it too.
 // ERGO names the compiler, as for scripts/build.ts. The native route needs ergo-self beside it,
 // and the runtime's headers of a source checkout.
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ergo } from "../scripts/compile";
+import { ergo, repeatable, shipped } from "../scripts/compile";
 
-const entry = "ergo/cmd/linear-parity";
+const offline = "ergo/cmd/linear-parity";
 export type Route = "go" | "native";
 export const routes: readonly Route[] = ["go", "native"];
+/** What a budget is for: the offline entry on a route, or the shipped entry on the Go route. */
+export type Budgeted = Route | "shipped";
+export const budgeted: readonly Budgeted[] = [...routes, "shipped"];
 
 function must(command: string, args: string[], cwd: string, env?: Record<string, string>) {
   const done = spawnSync(command, args, {
@@ -42,17 +38,8 @@ export function toolchain(): string {
   return (JSON.parse(pin) as { ergo: string }).ergo.slice(0, 10);
 }
 
-/** A new folder under `under` whose path is of 10 folders and 120 bytes, wherever `under` is. */
-export function padded(under: string, name: string): string {
-  let folder = join(realpathSync(under), name);
-  while (folder.split("/").length < 10) folder = join(folder, "p");
-  folder = join(folder, "p".repeat(Math.max(1, 120 - folder.length - 1)));
-  mkdirSync(folder, { recursive: true });
-  return folder;
-}
-
 /** The module that ergo writes with --go-text, with one hook at its exit that prints the counts. */
-function counted(root: string, out: string, env: Record<string, string>) {
+function counted(root: string, out: string, entry: string, env: Record<string, string>) {
   const scratch = mkdtempSync(join(tmpdir(), "linear-counted-"));
   const source = join(scratch, "source");
   must(ergo(), ["build", "--go-text", source, "-o", join(scratch, "unused"), entry], root, env);
@@ -114,25 +101,18 @@ func benchCounts() {
   rmSync(scratch, { recursive: true });
 }
 
-export function build(root: string, route: Route, path: string) {
+export function build(root: string, route: Budgeted, path: string) {
   mkdirSync(dirname(path), { recursive: true });
-  if (route === "go") {
-    // The Go route writes the path of Ergo's cache into the program, once for each file, and Go's
-    // cache keeps an object with the path it was first built from. So one source gave programs 5 to 8
-    // page faults apart. An Ergo cache at a path of one length and an empty Go cache for each build
-    // make the bytes repeat, and the second does not grow by 0.4 GB a build.
-    const objects = mkdtempSync(join(tmpdir(), "linear-objects-"));
-    const env = { ERGO_CACHE: padded(tmpdir(), "linear-bench-ergo"), GOCACHE: objects };
-    try {
+  if (route !== "native") {
+    const entry = route === "shipped" ? shipped : offline;
+    repeatable((env) => {
       must(ergo(), ["build", "-o", path, entry], root, env);
-      counted(root, `${path}.counted`, env);
-    } finally {
-      rmSync(objects, { recursive: true, force: true });
-    }
+      counted(root, `${path}.counted`, entry, env);
+    });
     return;
   }
   const home = dirname(dirname(ergo()));
-  must(join(home, "bin/ergo-self"), ["build", "-o", path, entry], root, {
+  must(join(home, "bin/ergo-self"), ["build", "-o", path, offline], root, {
     ERGO_STD: process.env.ERGO_STD ?? join(home, "std"),
   });
   const runtime = ["-I", join(home, "compiler/nativert")];
@@ -153,7 +133,8 @@ if (import.meta.main) {
   const option = (name: string) =>
     process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const path = process.argv.slice(2).find((a) => !a.startsWith("--"));
-  const route = routes.find((r) => r === (option("route") ?? "go"));
-  if (!path || !route) throw new Error("bun bench/build.ts PATH [--root=...] [--route=go|native]");
+  const route = budgeted.find((r) => r === (option("route") ?? "go"));
+  if (!path || !route)
+    throw new Error("bun bench/build.ts PATH [--root=...] [--route=go|native|shipped]");
   build(resolve(option("root") ?? join(import.meta.dir, "..")), route, resolve(path));
 }

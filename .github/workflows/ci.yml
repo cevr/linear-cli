@@ -110,6 +110,14 @@ jobs:
       - name: Build both entries
         run: bun scripts/build.ts
 
+      # Into a scratch folder, never a home. The budgets are counted by macOS, so this
+      # runner proves the install alone.
+      - name: Install and check the installed binary
+        run: |
+          bun scripts/install.ts --to="$RUNNER_TEMP/installed"
+          PATH="$RUNNER_TEMP/installed:$PATH" bun scripts/install-check.ts --binary-only
+          bun bench/budgets.ts --check
+
       - name: Schema and skill coverage
         run: |
           bun parity/schema-check.ts
