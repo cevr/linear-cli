@@ -15,6 +15,9 @@ export function ergo(): string {
   return named;
 }
 
+/** The program that ships. */
+export const shipped = "ergo/cmd/linear";
+
 export type Pin = { go: string; ergo: string; repository: string };
 export const pin = JSON.parse(readFileSync(join(root, "ergo-toolchain.json"), "utf8")) as Pin;
 

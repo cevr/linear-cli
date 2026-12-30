@@ -7,9 +7,8 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { compile, pin, repeatable, root, unpinned } from "./compile";
+import { compile, pin, repeatable, root, shipped, unpinned } from "./compile";
 
-export const entry = "ergo/cmd/linear";
 export const sha256 = (path: string) =>
   new Bun.CryptoHasher("sha256").update(readFileSync(path)).digest("hex");
 
@@ -33,7 +32,7 @@ function install(folder: string) {
   const target = join(folder, "linear");
   const partial = join(folder, `.linear.partial-${process.pid}`);
   try {
-    if (repeatable((env) => compile(entry, partial, undefined, env)) !== "go")
+    if (repeatable((env) => compile(shipped, partial, undefined, env)) !== "go")
       throw new Error("unset ERGO_NATIVE: a native linear cannot reach Linear");
     chmodSync(partial, 0o755);
     const old = lstatSync(target, { throwIfNoEntry: false });

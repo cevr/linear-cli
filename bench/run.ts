@@ -1,6 +1,6 @@
 // Measures one or more builds of the program against the offline fake only, their runs interleaved
 // (A B C, A B C, ...), so the machine's load falls on each alike.
-//   bun bench/run.ts [NAME=PARITY_ENTRY ...] [--runs=20] [--only=COMMAND,...] [--json=FILE] [--steady] [--budget=go|native]
+//   bun bench/run.ts [NAME=PARITY_ENTRY ...] [--runs=20] [--only=COMMAND,...] [--json=FILE] [--steady] [--budget=go|native|shipped]
 // NAME=PATH is an offline entry (ergo/cmd/linear-parity) of either route; bin/linear-ergo-parity
 // when none is named. An entry that bench/build.ts made has its allocations counted too.
 // Compare instructions: wall time is only as quiet as the machine.

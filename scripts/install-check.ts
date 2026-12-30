@@ -2,17 +2,18 @@
 //   ERGO=PATH bun scripts/install-check.ts [--binary-only]
 // 1. It builds the head anew with the pinned Ergo (ergo-toolchain.json) and compares the bytes: a
 //    build repeats byte for byte on one machine (compile.ts, repeatable).
-// 2. It holds that program to the Go route's rows of bench/budgets.json. The installed program takes
-//    no other origin than Linear's, so it is measured itself on its size and the commands that send
-//    nothing; the commands that send a request are measured on the offline entry of the same build.
+// 2. It holds that program to the "shipped" rows of bench/budgets.json: its size and the commands
+//    that send nothing, because it takes no other origin than Linear's. Every "go" row is held on its
+//    offline twin, built from the same commit with the same compiler.
 // --binary-only leaves out 2, for a machine that is no Mac: bench/meter.c reads macOS's counters.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { build } from "../bench/build";
+import { sendNothing } from "../bench/budgets";
 import { pin, root } from "./compile";
-import { entry, head, sha256 } from "./install";
+import { head, sha256 } from "./install";
 
 /** The program that `linear` on PATH runs: through links, and through the launcher bin/linear. */
 function onPath(): string {
@@ -37,7 +38,7 @@ function check(scratch: string, budgets: boolean) {
   const commit = head();
   console.log(`head ${commit}, Ergo ${pin.ergo}, ${pin.go}`);
   const made = join(scratch, "linear");
-  build(root, "go", made, entry);
+  build(root, "shipped", made);
   console.log(`  sha256 ${sha256(made)}`);
   if (sha256(program) !== sha256(made))
     throw new Error(
@@ -46,12 +47,11 @@ function check(scratch: string, budgets: boolean) {
   if (!budgets) return console.log("the same program; budgets not measured (--binary-only)");
   bench("bench/budgets.ts", "--check");
   copyFileSync(program, made);
-  const alone = "--only=version,help,issue-view-help,unknown";
-  bench("bench/run.ts", `installed=${made}`, alone, "--budget=go");
+  bench("bench/run.ts", `installed=${made}`, sendNothing, "--budget=shipped");
   const offline = join(scratch, "offline");
   build(root, "go", offline);
   bench("bench/run.ts", `offline=${offline}`, "--budget=go");
-  console.log("the same program; every budget of the Go route holds");
+  console.log("the same program; its shipped budgets hold, and the go budgets on its twin");
 }
 
 const scratch = mkdtempSync(join(tmpdir(), "linear-install-check-"));

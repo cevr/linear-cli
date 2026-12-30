@@ -801,6 +801,120 @@
             "margin": 0.001
           }
         }
+      },
+      "shipped": {
+        "version": {
+          "instructions": {
+            "main": 39394240,
+            "measured": 39044061,
+            "spread": 0.00485,
+            "margin": 0.0097
+          },
+          "allocs": {
+            "main": 682,
+            "measured": 535,
+            "spread": 0,
+            "margin": 0.00187
+          },
+          "footprint": {
+            "main": 4440712,
+            "measured": 4424328,
+            "spread": 0.00371,
+            "margin": 0.00741
+          },
+          "faults": {
+            "main": 870,
+            "measured": 853,
+            "spread": 0.00118,
+            "margin": 0.00235
+          }
+        },
+        "help": {
+          "instructions": {
+            "main": 39411032,
+            "measured": 39097434,
+            "spread": 0.00393,
+            "margin": 0.00785
+          },
+          "allocs": {
+            "main": 707,
+            "measured": 552,
+            "spread": 0,
+            "margin": 0.00182
+          },
+          "footprint": {
+            "main": 4457096,
+            "measured": 4473504,
+            "spread": 0.00367,
+            "margin": 0.00733
+          },
+          "faults": {
+            "main": 871,
+            "measured": 858,
+            "spread": 0.00117,
+            "margin": 0.00234
+          }
+        },
+        "issue-view-help": {
+          "instructions": {
+            "main": 39481126,
+            "measured": 39177926,
+            "spread": 0.00489,
+            "margin": 0.00977
+          },
+          "allocs": {
+            "main": 798,
+            "measured": 567,
+            "spread": 0,
+            "margin": 0.00177
+          },
+          "footprint": {
+            "main": 4457120,
+            "measured": 4473480,
+            "spread": 0.00732,
+            "margin": 0.01464
+          },
+          "faults": {
+            "main": 871,
+            "measured": 863,
+            "spread": 0.00232,
+            "margin": 0.00464
+          }
+        },
+        "unknown": {
+          "instructions": {
+            "main": 39486899,
+            "measured": 39127333,
+            "spread": 0.00456,
+            "margin": 0.00911
+          },
+          "allocs": {
+            "main": 854,
+            "measured": 571,
+            "spread": 0,
+            "margin": 0.00176
+          },
+          "footprint": {
+            "main": 4457120,
+            "measured": 4473480,
+            "spread": 0.00732,
+            "margin": 0.01464
+          },
+          "faults": {
+            "main": 872,
+            "measured": 858,
+            "spread": 0.00117,
+            "margin": 0.00234
+          }
+        },
+        "binary": {
+          "bytes": {
+            "main": 8974674,
+            "measured": 9209506,
+            "spread": 0,
+            "margin": 0.001
+          }
+        }
       }
     },
     "33fea08dd8": {

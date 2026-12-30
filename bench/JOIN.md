@@ -190,6 +190,11 @@ allocations, peak, page faults and the size of the program. An Ergo without a bu
 - The native rows changed measure too. Before, they held the median of the page faults of six commands. Now each count but
   instructions is judged by its tenth percentile, which is never above the median, and instructions, which had no native
   budget, by their minimum.
+- The rows above are the offline entry's (`ergo/cmd/linear-parity`). What ships is `ergo/cmd/linear`, which also links what
+  `linear auth` opens the browser with: 101,968 bytes and about 2% more instructions for a command that never uses it. So
+  it has rows of its own, named `shipped`: its size and the four commands that send nothing, by the same rule, with the
+  pinned Ergo. They are no limit for the offline entry, and no offline limit moved for them. Their first limits are frozen in
+  budgets-base.json too. `bun run install:check` holds the `linear` on PATH to them and its offline twin to the Go rows.
 - **Over budget: native `issue create` with 33fea08dd8.** The head takes 418 page faults and the limit is 416, so
   `run.ts --budget=native` exits 1 there. Main takes 414 with that Ergo and 409 with the pinned one, and the head 414 with the
   pinned one: the climbs and the newer Ergo each add 4 or 5. The limit stays, so the row's margin is below 0.

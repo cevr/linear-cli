@@ -1,18 +1,22 @@
 // Builds the offline entry of a checkout for the bench: PATH, and beside it what counts its
 // allocations: PATH.counted on the Go route (the same program with a hook at its exit),
 // PATH.heap on the native one (a library that reads the runtime's own counters, heap.c).
-//   bun bench/build.ts PATH [--root=CHECKOUT] [--route=go|native]
+//   bun bench/build.ts PATH [--root=CHECKOUT] [--route=go|native|shipped]
+// --route=shipped builds the entry that ships (ergo/cmd/linear) on the Go route, and counts it too.
 // ERGO names the compiler, as for scripts/build.ts. The native route needs ergo-self beside it,
 // and the runtime's headers of a source checkout.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ergo, repeatable } from "../scripts/compile";
+import { ergo, repeatable, shipped } from "../scripts/compile";
 
 const offline = "ergo/cmd/linear-parity";
 export type Route = "go" | "native";
 export const routes: readonly Route[] = ["go", "native"];
+/** What a budget is for: the offline entry on a route, or the shipped entry on the Go route. */
+export type Budgeted = Route | "shipped";
+export const budgeted: readonly Budgeted[] = [...routes, "shipped"];
 
 function must(command: string, args: string[], cwd: string, env?: Record<string, string>) {
   const done = spawnSync(command, args, {
@@ -97,9 +101,10 @@ func benchCounts() {
   rmSync(scratch, { recursive: true });
 }
 
-export function build(root: string, route: Route, path: string, entry = offline) {
+export function build(root: string, route: Budgeted, path: string) {
   mkdirSync(dirname(path), { recursive: true });
-  if (route === "go") {
+  if (route !== "native") {
+    const entry = route === "shipped" ? shipped : offline;
     repeatable((env) => {
       must(ergo(), ["build", "-o", path, entry], root, env);
       counted(root, `${path}.counted`, entry, env);
@@ -107,7 +112,7 @@ export function build(root: string, route: Route, path: string, entry = offline)
     return;
   }
   const home = dirname(dirname(ergo()));
-  must(join(home, "bin/ergo-self"), ["build", "-o", path, entry], root, {
+  must(join(home, "bin/ergo-self"), ["build", "-o", path, offline], root, {
     ERGO_STD: process.env.ERGO_STD ?? join(home, "std"),
   });
   const runtime = ["-I", join(home, "compiler/nativert")];
@@ -128,7 +133,8 @@ if (import.meta.main) {
   const option = (name: string) =>
     process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
   const path = process.argv.slice(2).find((a) => !a.startsWith("--"));
-  const route = routes.find((r) => r === (option("route") ?? "go"));
-  if (!path || !route) throw new Error("bun bench/build.ts PATH [--root=...] [--route=go|native]");
+  const route = budgeted.find((r) => r === (option("route") ?? "go"));
+  if (!path || !route)
+    throw new Error("bun bench/build.ts PATH [--root=...] [--route=go|native|shipped]");
   build(resolve(option("root") ?? join(import.meta.dir, "..")), route, resolve(path));
 }
