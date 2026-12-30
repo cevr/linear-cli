@@ -4,8 +4,17 @@
 // What stood there before stays beside it as linear.previous; `mv` it back to undo the install.
 // scripts/install-check.ts proves the result.
 import { spawnSync } from "node:child_process";
-import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { compile, pin, repeatable, root, shipped, unpinned } from "./compile";
 
@@ -31,9 +40,14 @@ function install(folder: string) {
   mkdirSync(folder, { recursive: true });
   const target = join(folder, "linear");
   const partial = join(folder, `.linear.partial-${process.pid}`);
+  const scratch = mkdtempSync(join(tmpdir(), "linear-install-"));
   try {
-    if (repeatable((env) => compile(shipped, partial, undefined, env)) !== "go")
+    const made = join(scratch, "linear");
+    if (repeatable((env) => compile(shipped, made, undefined, env)) !== "go")
       throw new Error("unset ERGO_NATIVE: a native linear cannot reach Linear");
+    // A copy: what ergo writes is a hard link into its cache, and install-check.ts would compare
+    // a program that was changed in place with itself.
+    writeFileSync(partial, readFileSync(made));
     chmodSync(partial, 0o755);
     const old = lstatSync(target, { throwIfNoEntry: false });
     // Installing the same program again keeps the older one as the way back.
@@ -42,6 +56,7 @@ function install(folder: string) {
     renameSync(partial, target);
   } finally {
     rmSync(partial, { force: true });
+    rmSync(scratch, { recursive: true, force: true });
   }
   console.log(`${target}: ${sha256(target)}\nhead ${commit}, Ergo ${pin.ergo}, ${pin.go}`);
 }
