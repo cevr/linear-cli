@@ -29,7 +29,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { budgetFor, over } from "./budgets";
-import { counter, padded } from "./build";
+import { padded } from "../scripts/compile";
+import { counter } from "./build";
 import { commands, environment, serve } from "./commands";
 
 const root = resolve(import.meta.dir, "..");

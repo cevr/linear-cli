@@ -5,20 +5,12 @@
 // ERGO names the compiler, as for scripts/build.ts. The native route needs ergo-self beside it,
 // and the runtime's headers of a source checkout.
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { ergo } from "../scripts/compile";
+import { ergo, repeatable } from "../scripts/compile";
 
-const entry = "ergo/cmd/linear-parity";
+const offline = "ergo/cmd/linear-parity";
 export type Route = "go" | "native";
 export const routes: readonly Route[] = ["go", "native"];
 
@@ -42,17 +34,8 @@ export function toolchain(): string {
   return (JSON.parse(pin) as { ergo: string }).ergo.slice(0, 10);
 }
 
-/** A new folder under `under` whose path is of 10 folders and 120 bytes, wherever `under` is. */
-export function padded(under: string, name: string): string {
-  let folder = join(realpathSync(under), name);
-  while (folder.split("/").length < 10) folder = join(folder, "p");
-  folder = join(folder, "p".repeat(Math.max(1, 120 - folder.length - 1)));
-  mkdirSync(folder, { recursive: true });
-  return folder;
-}
-
 /** The module that ergo writes with --go-text, with one hook at its exit that prints the counts. */
-function counted(root: string, out: string, env: Record<string, string>) {
+function counted(root: string, out: string, entry: string, env: Record<string, string>) {
   const scratch = mkdtempSync(join(tmpdir(), "linear-counted-"));
   const source = join(scratch, "source");
   must(ergo(), ["build", "--go-text", source, "-o", join(scratch, "unused"), entry], root, env);
@@ -114,21 +97,13 @@ func benchCounts() {
   rmSync(scratch, { recursive: true });
 }
 
-export function build(root: string, route: Route, path: string) {
+export function build(root: string, route: Route, path: string, entry = offline) {
   mkdirSync(dirname(path), { recursive: true });
   if (route === "go") {
-    // The Go route writes the path of Ergo's cache into the program, once for each file, and Go's
-    // cache keeps an object with the path it was first built from. So one source gave programs 5 to 8
-    // page faults apart. An Ergo cache at a path of one length and an empty Go cache for each build
-    // make the bytes repeat, and the second does not grow by 0.4 GB a build.
-    const objects = mkdtempSync(join(tmpdir(), "linear-objects-"));
-    const env = { ERGO_CACHE: padded(tmpdir(), "linear-bench-ergo"), GOCACHE: objects };
-    try {
+    repeatable((env) => {
       must(ergo(), ["build", "-o", path, entry], root, env);
-      counted(root, `${path}.counted`, env);
-    } finally {
-      rmSync(objects, { recursive: true, force: true });
-    }
+      counted(root, `${path}.counted`, entry, env);
+    });
     return;
   }
   const home = dirname(dirname(ergo()));

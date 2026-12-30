@@ -28,7 +28,8 @@
   },
   "scripts": {
     "build": "bun scripts/build.ts",
-    "link": "ln -sf $(pwd)/bin/linear ~/.local/bin/linear",
+    "install:local": "bun scripts/install.ts",
+    "install:check": "bun scripts/install-check.ts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",

@@ -20,9 +20,16 @@ From a source checkout, build the compiler at the pin in `ergo-toolchain.json`
 
 ```bash
 bun install
-ERGO=/path/to/ergo bun run build       # bin/linear-ergo
-bun run link                            # symlink bin/linear to ~/.local/bin
+export ERGO=/path/to/ergo
+bun run install:local                   # the head's binary at ~/.local/bin/linear
+bun run install:check                   # it is the head's, and its budgets hold (macOS)
 ```
+
+The install is one file and does not need the checkout afterwards; install again
+after a pull. What stood there before is kept as `linear.previous`. The check
+builds the head anew with the pinned compiler and compares the bytes, then holds
+the binary to `bench/budgets.json`. Builds keep 0.6 GB in `~/.cache/linear-ergo`,
+which is safe to delete.
 
 ## Usage
 
